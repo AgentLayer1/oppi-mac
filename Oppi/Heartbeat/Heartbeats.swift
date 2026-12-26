@@ -45,7 +45,11 @@ final class Heartbeats {
     /// Whether any heartbeat needs the operator to look.
     var needsLook: Bool { states.values.contains(where: \.needsLook) }
     /// The agents whose heartbeat this app runs, one just removed from Settings included.
-    var running: [AgentHome] { kept.values.compactMap { $0.session?.home ?? $0.checks?.home } }
+    var running: [AgentHome] {
+        kept.compactMap { id, mine in
+            if case .elsewhere = states[id] { nil } else { mine.session?.home ?? mine.checks?.home }
+        }
+    }
 
     func start() {
         watchSettings()
@@ -133,15 +137,15 @@ final class Heartbeats {
             kept[home.id]?.checks = nil
         }
         var mine = kept[home.id] ?? Kept()
+        if record.hasBeat(at: .now) { mine.beatAt = uptime }
         // A session left from before is ended first, below.
         if runsChecks, mine.session == nil {
             let checks = mine.checks ?? checks(for: home)
             mine.checks = checks
             kept[home.id] = mine
-            show(checks.look(record, lastSession: mine.lastSession), for: home.id)
+            show(checks.look(record, lastSession: mine.lastSession, sinceBeat: uptime - mine.beatAt, uptime: uptime), for: home.id)
             return
         }
-        if record.hasBeat(at: .now) { mine.beatAt = uptime }
         let rule = HeartbeatRule(
             isOn: settings.isOn && !runsChecks,
             everyMinutes: settings.everyMinutes,
@@ -179,11 +183,11 @@ final class Heartbeats {
     }
 
     private func checks(for home: AgentHome) -> HeartbeatChecks {
-        var isKnown = false
+        var checked: URL?
         return HeartbeatChecks(home: home) { [agents] in
             let plugin = try await agents.plugin()
-            if !isKnown { try await plugin.check(home) }
-            isKnown = true
+            if checked != plugin.folder { try await plugin.check(home) }
+            checked = plugin.folder
             try await plugin.tick(home)
         } off: { [agents] in
             try? await agents.plugin().turnOff(home)

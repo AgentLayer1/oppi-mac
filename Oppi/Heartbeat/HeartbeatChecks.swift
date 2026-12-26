@@ -25,10 +25,13 @@ final class HeartbeatChecks {
     }
 
     /// Ticks when it is time, and says how it goes. `lastSession` is the session this app ended, whose lock can outlive it.
-    func look(_ record: HeartbeatRecord, lastSession: String?, uptime: TimeInterval = ProcessInfo.processInfo.systemUptime) -> HeartbeatState {
+    func look(
+        _ record: HeartbeatRecord, lastSession: String?, sinceBeat: TimeInterval = .infinity, uptime: TimeInterval = ProcessInfo.processInfo.systemUptime
+    ) -> HeartbeatState {
         let rule = ChecksRule(
             record: record,
             lastSession: lastSession,
+            sinceBeat: sinceBeat,
             sinceTick: ticking == nil ? uptime - tickedAt : 0,
             hasWorked: hasWorked,
             failures: failures,
@@ -79,13 +82,15 @@ struct ChecksRule {
 
     var record: HeartbeatRecord
     var lastSession: String?
+    /// Since anyone's beat was last seen fresh.
+    var sinceBeat: TimeInterval = .infinity
     var sinceTick: TimeInterval = .infinity
     var hasWorked = false
     var failures = 0
     var problem = ""
 
     func step(at now: Date) -> (isDue: Bool, HeartbeatState) {
-        if record.hasBeat(at: now), let lock = record.lock, lastSession.map(lock.isHeld) != true {
+        if let lock = record.lock, record.hasBeat(at: now) || sinceBeat < HeartbeatRule.beatGap, lastSession.map(lock.isHeld) != true {
             return (false, .elsewhere(lock.title))
         }
         return (sinceTick >= Self.gap, failures >= 3 ? .failing(problem) : hasWorked ? .checking : .starting)

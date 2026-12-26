@@ -16,9 +16,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Xcode runs the tests inside the app, which then has nothing of its own to show.
         guard ProcessInfo.processInfo.environment["XCTestConfigurationFilePath"] == nil else { return }
         // One octopus in the menu bar: started again by any route, the newest takes over.
-        for other in NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "") where other != .current {
-            other.terminate()
-        }
+        let others = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").filter { $0 != .current }
+        others.forEach { $0.terminate() }
         NSApp.mainMenu = mainMenu()
         let agents = Agents()
         self.agents = agents
@@ -34,8 +33,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             updates.check()
         }
         agents.start()
-        heartbeats.start()
         calendars.start()
+        Task {
+            // The one it replaces turns its heartbeats off as it goes, which must not land on ones started here. It takes
+            // under 20 seconds.
+            for _ in 0 ..< 150 where others.contains(where: { !$0.isTerminated }) {
+                try? await Task.sleep(for: .milliseconds(200))
+            }
+            heartbeats.start()
+        }
         updates.start()
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(powerOff), name: NSWorkspace.willPowerOffNotification, object: nil)
         panel?.restore()

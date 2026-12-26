@@ -62,6 +62,7 @@ struct HeartbeatTests {
         looks(.init(record: record(by: nil, tick: 30000), sinceTick: 60, hasWorked: true), true, .checking, "after a night's sleep, with no error")
         looks(.init(record: record(by: "theirs")), false, .elsewhere("Ada · 1234"), "a session in a terminal does it all")
         looks(.init(record: record(by: "theirs", beat: 200), hasWorked: true), true, .checking, "that session is gone")
+        looks(.init(record: record(by: "theirs", beat: 9000), sinceBeat: 89), false, .elsewhere("Ada · 1234"), "the Mac just woke, and that session's next beat isn't due yet")
         looks(.init(record: record(by: "mine"), lastSession: "mine"), true, .starting, "a lock its own session left behind")
         looks(.init(record: record(by: nil), sinceTick: 60, hasWorked: true, failures: 3, problem: "no Bun"), true, .failing("no Bun"), "failing, and still trying")
     }
