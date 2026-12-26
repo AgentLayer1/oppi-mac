@@ -117,7 +117,7 @@ struct WorkstationSettings: View {
         Form {
             Section {
                 Picker("Open sessions in", selection: Binding { agents.configuration.workstation } set: { agents.choose($0) }) {
-                    ForEach(WorkstationName.allCases, id: \.self) { Text($0.title).tag($0) }
+                    ForEach(WorkstationName.allCases, id: \.self) { Text($0 == .rex ? "Rex (recommended)" : $0.title).tag($0) }
                 }
             } footer: {
                 Text(note)
@@ -139,6 +139,9 @@ struct WorkstationSettings: View {
         Section {
             LabeledContent("Connection") {
                 if let access { AccessLabel(access: access, name: agents.configuration.workstation.title) } else { ProgressView().controlSize(.small) }
+            }
+            if case .notInstalled = access, let download = agents.configuration.workstation.download {
+                Link("Download \(agents.configuration.workstation.title)", destination: download)
             }
             Button("Check Again") { Task { await check() } }
         }

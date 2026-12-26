@@ -15,7 +15,7 @@ See what they did, what they need from you, and what comes next.
   <img src="https://img.shields.io/badge/Swift-6-F05138.svg" alt="Swift 6"/>
 </p>
 
-**[Get started](#get-started)** · **[Read the docs](https://agentlayer.one/docs/workstation/mac-app)** · **[Meet Oppi](https://agentlayer.one/oppi)**
+**[Download](https://github.com/AgentLayer1/oppi-mac/releases/latest/download/Oppi.dmg)** · **[Get started](#get-started)** · **[Read the docs](https://agentlayer.one/docs/workstation/mac-app)** · **[Meet Oppi](https://agentlayer.one/oppi)**
 
 <br />
 
@@ -40,31 +40,24 @@ Oppi is the Mac app for it. It sits in your menu bar, shows what each agent has 
 | 🗂️ **Every agent, one panel** | Tasks, projects, goals, reports and recent files, with a tab for each agent |
 | 💓 **Jobs that keep running** | Switch on an agent's [heartbeat](https://agentlayer.one/docs/use/heartbeat) and Oppi runs it out of sight, in Claude Code, on the plan you already have |
 | 🔔 **A tap on the shoulder** | A notification when a job has something for you, at most ten a day for each agent, plus its notes. Click it and the panel opens on that agent. Or turn them off |
-| 🚀 **Work opens where you work** | Press Start and a session opens in [cmux](https://cmux.com) or Rex, already briefed. Any other terminal: Oppi copies the command |
+| 🚀 **Work opens where you work** | Press Start and a session opens in [Rex](https://superlogical.com/rex) or [cmux](https://cmux.com), already briefed. Any other terminal: Oppi copies the command |
 | 📌 **Out of the way** | Click the octopus, do the thing, click away. Or pin the panel beside your work |
 
 ## Get started
 
-You need:
+You need a Mac on macOS 26 or later, and [an AgentLayer agent](https://agentlayer.one/docs/getting-started/quickstart) on version 1.8.0 or later of the plugin.
 
-- a Mac on macOS 26 or later, with [Xcode 27.3](https://developer.apple.com/xcode/) or later to build the app
-- [an AgentLayer agent](https://agentlayer.one/docs/getting-started/quickstart), on version 1.8.0 or later of the plugin
-- `bun` and `claude` working in a `zsh` terminal, which the agent's setup takes care of
-
-Get the code, build it and put it in Applications:
-
-```bash
-git clone https://github.com/AgentLayer1/oppi-mac.git && oppi-mac/Scripts/install.sh
-```
+1. **[Download Oppi](https://github.com/AgentLayer1/oppi-mac/releases/latest/download/Oppi.dmg)** and open it.
+2. **Drag Oppi into Applications**, then open it from there.
 
 The octopus appears in your menu bar, and Settings opens. Then:
 
 1. **Allow notifications** when macOS asks, if you want them. **Notifications** in Settings turns them off again.
 2. **Add your agent.** Press **Add an Agent…** and choose its folder, such as `~/Documents/Agents/Oppi`.
-3. **Choose your terminal** in **Workstation**.
+3. **Choose your terminal** in **Workstation**. We recommend [Rex](https://superlogical.com/rex/download): it's free, and your sessions keep running when you close its window.
 4. **Turn on the heartbeat** in **Heartbeat**, for each agent whose jobs should run.
 
-The [docs](https://agentlayer.one/docs/workstation/mac-app) walk through each part of the panel. To sign the app with your own team, see [Config/Oppi.xcconfig](Config/Oppi.xcconfig).
+The [docs](https://agentlayer.one/docs/workstation/mac-app) walk through each part of the panel.
 
 ## The heartbeat
 
@@ -90,7 +83,7 @@ flowchart LR
   app -->|"asks what it means"| plugin[AgentLayer plugin]
   plugin <-->|reads and writes| home[(Agent's folder)]
   plugin -->|"open this, tell you that"| app
-  app --> terminal[cmux, Rex or clipboard]
+  app --> terminal[Rex, cmux or clipboard]
 ```
 
 **The plugin decides, the app shows and opens.** Oppi has no rules of its own about tasks, jobs or messages, so nothing is stored twice.
@@ -109,6 +102,8 @@ An agent can write anything in its own folder, so nothing in there ever runs as 
 ## Contributing
 
 Issues and pull requests are welcome. [AGENTS.md](AGENTS.md) is the guide to the code, for people and agents alike.
+
+To build the app you use from source, with [Xcode 27.3](https://developer.apple.com/xcode/) or later, clone this repository and run `Scripts/install.sh`: it builds Oppi and puts it in Applications. To sign it with your own team, see [Config/Oppi.xcconfig](Config/Oppi.xcconfig).
 
 To work on the app, open `Oppi.xcodeproj` and press Run. That copy has settings of its own, so it leaves the Oppi you use alone.
 

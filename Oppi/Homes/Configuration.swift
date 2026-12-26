@@ -1,7 +1,7 @@
 import Foundation
 
 enum WorkstationName: String, Codable, CaseIterable, Sendable {
-    case cmux, rex, clipboard
+    case rex, cmux, clipboard
 }
 
 /// What the operator chose. It lives in the app's own preferences, out of every agent's reach, and the `Oppi` command
@@ -10,7 +10,7 @@ struct Configuration: Codable, Equatable, Sendable {
     var homes: [AgentHome] = []
     /// The one folder whose code the app runs: the first agent's plugin, until the operator picks another.
     var pluginFolder: URL?
-    var workstation = WorkstationName.cmux
+    var workstation = WorkstationName.rex
     /// Whether notifications are off. Optional so preferences saved before this existed still read.
     var isQuiet: Bool?
 

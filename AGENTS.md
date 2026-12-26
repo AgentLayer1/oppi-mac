@@ -1,19 +1,20 @@
 # Oppi for Mac: agent guide
 
-A menu bar app beside the agentlayer plugin. It shows each agent's sidebar in a panel, keeps their heartbeats running, opens sessions in cmux or Rex, and opens files in the operator's default apps. [README.md](README.md) says what it is for; this file is what to know before changing it.
+A menu bar app beside the agentlayer plugin. It shows each agent's sidebar in a panel, keeps their heartbeats running, opens sessions in Rex or cmux, and opens files in the operator's default apps. [README.md](README.md) says what it is for; this file is what to know before changing it.
 
-**The plugin decides, the app does.** What a click means, what a session is told and which jobs run belong to the plugin. Windows, processes, permissions and talking to cmux and Rex belong here.
+**The plugin decides, the app does.** What a click means, what a session is told and which jobs run belong to the plugin. Windows, processes, permissions and talking to Rex and cmux belong here.
 
 | Folder | What |
 | --- | --- |
 | `Oppi/main.swift` | One executable, two ways in: the app, or a command the plugin runs and waits for (`open-session`, `open-file`, `notify`) |
 | `Oppi/Notice.swift` | A notification the plugin asked for, and the agent a click on it opens |
 | `Oppi/Homes/` | The agents the operator added, the plugin's command line, path checks |
-| `Oppi/Workstations/` | cmux and Rex, which only open sessions; the clipboard, for no workstation; the default apps, which open documents; and the checked shapes both take (`SessionLaunch`, `HomeFile`) |
+| `Oppi/Workstations/` | Rex and cmux, which only open sessions; the clipboard, for no workstation; the default apps, which open documents; and the checked shapes both take (`SessionLaunch`, `HomeFile`) |
 | `Oppi/Panel/` | The icon, the panel, one web view per agent |
 | `Oppi/Heartbeat/` | The rule that keeps each heartbeat up (`HeartbeatRule`), its hidden terminal session, and the loop over every agent |
 | `Oppi/Settings/` | Agents, Heartbeat, Notifications, Workstation, General |
 | `Oppi/Screenshots.swift`, `Scripts/screenshots.sh` | The app photographing itself with made-up agents, in debug builds only |
+| `Scripts/release.sh`, `Scripts/dmg/` | The download: a signed, notarized disk image, and the window it opens on |
 | `Config/` | Signing. Your own team goes in `Local.xcconfig`, which git ignores |
 
 ## Rules
@@ -38,3 +39,11 @@ A menu bar app beside the agentlayer plugin. It shows each agent's sidebar in a 
 Swift 6, macOS 26, Xcode 27.3, built and tested through the Xcode MCP server. Change a build setting with `xcrun xcodeproj`, or in `Config/Oppi.xcconfig` when it is about signing. The App Sandbox is off, since the app runs the operator's own tools, and the hardened runtime is on.
 
 After a change to the panel, the page or Settings, run `Scripts/screenshots.sh` and look at the pictures in `docs/images/` before committing them. They are the README's, the plugin's and the site's, so no real name or path may show.
+
+## Release
+
+The site's download button and the README point at `releases/latest/download/Oppi.dmg`, so every release carries a file of exactly that name.
+
+1. Raise `MARKETING_VERSION` with `xcrun xcodeproj`, and commit.
+2. Run `Scripts/release.sh` in a terminal. It builds, signs with Developer ID, makes the disk image, has Apple notarize it, and prints the line that publishes it.
+3. Open the image and drag Oppi across before publishing.

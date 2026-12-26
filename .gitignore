@@ -2,4 +2,5 @@
 xcuserdata/
 DerivedData/
 build/
+dist/
 Local.xcconfig

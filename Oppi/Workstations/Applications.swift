@@ -31,17 +31,25 @@ enum Applications {
 extension WorkstationName {
     var workstation: any Workstation {
         switch self {
-        case .cmux: Cmux()
         case .rex: Rex()
+        case .cmux: Cmux()
         case .clipboard: Clipboard()
         }
     }
 
     var title: String {
         switch self {
-        case .cmux: "cmux"
         case .rex: "Rex"
+        case .cmux: "cmux"
         case .clipboard: "None"
+        }
+    }
+
+    var download: URL? {
+        switch self {
+        case .rex: URL(string: "https://superlogical.com/rex/download")
+        case .cmux: URL(string: "https://cmux.com")
+        case .clipboard: nil
         }
     }
 }
