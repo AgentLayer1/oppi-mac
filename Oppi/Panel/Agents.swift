@@ -100,6 +100,10 @@ final class Agents {
         change { $0.workstation = workstation }
     }
 
+    func showNotifications(_ isOn: Bool) {
+        change { $0.isQuiet = !isOn }
+    }
+
     func choosePlugin(_ folder: URL) throws {
         try Plugin.validate(folder)
         change { $0.pluginFolder = folder }

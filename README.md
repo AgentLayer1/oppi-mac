@@ -39,7 +39,7 @@ Oppi is the Mac app for it. It sits in your menu bar, shows what each agent has 
 | 📥 **One inbox** | What your agents [propose](https://agentlayer.one/docs/use/proposals) and what they [noticed](https://agentlayer.one/docs/use/notes). Start it, put it off, or dismiss it. The number beside the octopus is how many things wait for you |
 | 🗂️ **Every agent, one panel** | Tasks, projects, goals, reports and recent files, with a tab for each agent |
 | 💓 **Jobs that keep running** | Switch on an agent's [heartbeat](https://agentlayer.one/docs/use/heartbeat) and Oppi runs it out of sight, in Claude Code, on the plan you already have |
-| 🔔 **A tap on the shoulder** | A notification when a job has something for you, at most ten a day for each agent, plus its notes. Click it and the panel opens on that agent |
+| 🔔 **A tap on the shoulder** | A notification when a job has something for you, at most ten a day for each agent, plus its notes. Click it and the panel opens on that agent. Or turn them off |
 | 🚀 **Work opens where you work** | Press Start and a session opens in [cmux](https://cmux.com) or Rex, already briefed. Any other terminal: Oppi copies the command |
 | 📌 **Out of the way** | Click the octopus, do the thing, click away. Or pin the panel beside your work |
 
@@ -51,15 +51,15 @@ You need:
 - [an AgentLayer agent](https://agentlayer.one/docs/getting-started/quickstart), on version 1.8.0 or later of the plugin
 - `bun` and `claude` working in a `zsh` terminal, which the agent's setup takes care of
 
-Get the code:
+Get the code, build it and put it in Applications:
 
 ```bash
-git clone https://github.com/AgentLayer1/oppi-mac.git
+git clone https://github.com/AgentLayer1/oppi-mac.git && oppi-mac/Scripts/install.sh
 ```
 
-Then:
+The octopus appears in your menu bar, and Settings opens. Then:
 
-1. **Run it.** Open `Oppi.xcodeproj` and press Run. The octopus appears in your menu bar, and Settings opens.
+1. **Allow notifications** when macOS asks, if you want them. **Notifications** in Settings turns them off again.
 2. **Add your agent.** Press **Add an Agent…** and choose its folder, such as `~/Documents/Agents/Oppi`.
 3. **Choose your terminal** in **Workstation**.
 4. **Turn on the heartbeat** in **Heartbeat**, for each agent whose jobs should run.
@@ -109,6 +109,8 @@ An agent can write anything in its own folder, so nothing in there ever runs as 
 ## Contributing
 
 Issues and pull requests are welcome. [AGENTS.md](AGENTS.md) is the guide to the code, for people and agents alike.
+
+To work on the app, open `Oppi.xcodeproj` and press Run. That copy has settings of its own, so it leaves the Oppi you use alone.
 
 The pictures above are the app photographing itself with made-up agents. To take them again:
 

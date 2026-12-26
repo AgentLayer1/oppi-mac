@@ -24,7 +24,7 @@ struct Notice: Equatable, Sendable {
         return whole.count <= limit ? whole : whole.prefix(limit - 1) + "…"
     }
 
-    /// Asked once, when the first heartbeat is on, since that is what sends them.
+    /// macOS asks the operator once; after that this changes nothing.
     static func askPermission() async {
         _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert])
     }

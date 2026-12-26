@@ -11,6 +11,8 @@ struct Configuration: Codable, Equatable, Sendable {
     /// The one folder whose code the app runs: the first agent's plugin, until the operator picks another.
     var pluginFolder: URL?
     var workstation = WorkstationName.cmux
+    /// Whether notifications are off. Optional so preferences saved before this existed still read.
+    var isQuiet: Bool?
 
     private static let key = "configuration"
 

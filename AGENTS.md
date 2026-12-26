@@ -12,7 +12,7 @@ A menu bar app beside the agentlayer plugin. It shows each agent's sidebar in a 
 | `Oppi/Workstations/` | cmux and Rex, which only open sessions; the clipboard, for no workstation; the default apps, which open documents; and the checked shapes both take (`SessionLaunch`, `HomeFile`) |
 | `Oppi/Panel/` | The icon, the panel, one web view per agent |
 | `Oppi/Heartbeat/` | The rule that keeps each heartbeat up (`HeartbeatRule`), its hidden terminal session, and the loop over every agent |
-| `Oppi/Settings/` | Agents, Heartbeat, Workstation, General |
+| `Oppi/Settings/` | Agents, Heartbeat, Notifications, Workstation, General |
 | `Oppi/Screenshots.swift`, `Scripts/screenshots.sh` | The app photographing itself with made-up agents, in debug builds only |
 | `Config/` | Signing. Your own team goes in `Local.xcconfig`, which git ignores |
 
@@ -26,7 +26,8 @@ A menu bar app beside the agentlayer plugin. It shows each agent's sidebar in a 
 - **A heartbeat is an interactive session on the operator's subscription.** Never `claude -p`, never an API key: `HeartbeatSession.command` drops one a shell profile exports. Another model is a case in `HeartbeatSettings.Engine` and its command there.
 - **The plugin's lock says who runs a heartbeat.** The app reads `runner.json` and the last tick and never writes either. It starts a session only when nobody holds the lock, and quitting sends `/heartbeat off` and waits for the lock to go. After a sleep every lock looks dead until its next beat, so a stale one is only taken over once the Mac has been awake for longer than a beat.
 - **What a session prints is not trusted** (`OutputGuard`): it can't write the clipboard, and a click opens only web links.
-- **The plugin decides what is worth a notification**, and how many a day. `Notice` only shows it: refused while the operator hasn't answered macOS, so the plugin shows the Mac's plain kind; silent once they said no, never by another way.
+- **The plugin decides what is worth a notification**, and how many a day. `Notice` only shows it: refused while the operator hasn't answered macOS, so the plugin shows the Mac's plain kind; silent once they said no, there or in Settings, never by another way.
+- **One copy per identity.** macOS opens whichever copy it likes when a notification is clicked, and the newest takes over, which restarts every heartbeat. So a debug build is `one.agentlayer.oppi.debug`, with preferences of its own, and `Scripts/install.sh` throws its release build away once it is in Applications.
 - **Click lines are forwarded unread.** The plugin's `parseLine` is the only grammar.
 - **Keep it thin:** one target, one test bundle, one dependency (SwiftTerm, pinned to the newest version whose build needs no plugin approved), no helper program. `Workstation` is the only protocol, because it comes in kinds.
 - **Tests cover what could run the wrong thing or lose data.** They use throwaway homes (`Fixture`), never a real one, and never a running cmux or Rex.

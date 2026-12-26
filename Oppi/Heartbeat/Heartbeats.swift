@@ -178,7 +178,9 @@ final class Heartbeats {
     private func keepAwake(_ isOn: Bool) {
         if isOn, activity == nil {
             activity = ProcessInfo.processInfo.beginActivity(options: .userInitiatedAllowingIdleSystemSleep, reason: "Running agents' heartbeats")
-            Task { await Notice.askPermission() }
+            if agents.configuration.isQuiet != true {
+                Task { await Notice.askPermission() }
+            }
         } else if !isOn, let running = activity {
             ProcessInfo.processInfo.endActivity(running)
             activity = nil

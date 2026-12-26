@@ -66,6 +66,8 @@ struct CommandTests {
         #expect(await command.run(Configuration(homes: [fixture.home]), prompt: { words }, show: show) == 0)
         let shown = try #require(await calls.made.first)
         #expect(shown[0] == "Ada · 2 proposals")
+        #expect(await command.run(Configuration(homes: [fixture.home], isQuiet: true), prompt: { words }, show: show) == 0)
+        #expect(await calls.made.count == 1)
         #expect(shown[1].hasPrefix("Reply to [31m the review; xxx") && shown[1].hasSuffix("…") && shown[1].count == 200)
     }
 

@@ -1,0 +1,21 @@
+#!/bin/zsh
+# Builds Oppi and puts it in Applications. To update, pull and run it again.
+#
+#   Scripts/install.sh
+#
+# Needs Xcode. An Oppi that is open hands over to the new one.
+set -euo pipefail
+
+repo=${0:A:h:h}
+app=/Applications/Oppi.app
+temp=${TMPDIR:-/tmp}
+# Built outside the repo and thrown away: macOS could open a second copy when you click a notification.
+build=$(mktemp -d "${temp%/}/oppi-install-XXXXXX")
+trap 'rm -rf "$build"' EXIT
+
+xcodebuild -project "$repo/Oppi.xcodeproj" -scheme Oppi -configuration Release \
+  -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$build" -quiet build
+rm -rf "$app"
+ditto "$build/Build/Products/Release/Oppi.app" "$app"
+open -n "$app"
+echo "Oppi is in Applications, and open in the menu bar."
