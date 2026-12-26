@@ -220,6 +220,38 @@ final class CalendarsTests {
         #expect(file == nil)
     }
 
+    @Test func aReadThatFailsBecauseThePermissionWentTakesTheFileToo() async {
+        tick(Self.family)
+        await calendars.refresh()
+        mac.during = { [mac] in
+            mac.access = .refused
+            throw Refusal("No calendars.")
+        }
+        await calendars.refresh()
+        #expect(file == nil && calendars.access == .refused && calendars.problem == nil)
+    }
+
+    @Test func accessGivenBackInSystemSettingsWritesTheFileOnceSettingsLooks() async {
+        mac.access = .refused
+        tick(Self.family)
+        await calendars.list()
+        #expect(file == nil && mac.reads == 0)
+        mac.access = .allowed
+        await calendars.list()
+        #expect(file != nil && calendars.access == .allowed)
+    }
+
+    @Test func settingsListsCalendarsWithNothingTickedAndHidesNoFailedWrite() async throws {
+        await calendars.list()
+        #expect(calendars.all == [Self.family, Self.work] && file == nil)
+        try FileManager.default.createDirectory(at: fixture.home.calendarFile, withIntermediateDirectories: true)
+        tick(Self.family)
+        await calendars.refresh()
+        #expect(calendars.problem != nil)
+        await calendars.list()
+        #expect(calendars.problem != nil)
+    }
+
     @Test func aRemovedAgentsFileGoesEvenAfterARestart() async {
         tick(Self.family)
         await calendars.refresh()

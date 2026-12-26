@@ -39,6 +39,8 @@ final class Calendars {
     @ObservationIgnored private var isReading = false
     /// Something changed since the last read began, so another follows it.
     @ObservationIgnored private var isDue = false
+    /// Settings wants the list, whether or not anything is ticked.
+    @ObservationIgnored private var isListing = false
     @ObservationIgnored private var waiting: Task<Void, any Error>?
     @ObservationIgnored private var resting: Task<Void, any Error>?
 
@@ -99,10 +101,7 @@ final class Calendars {
         waiting = Task {
             try await Task.sleep(for: wait)
             // Not part of the wait, so a change that comes in doesn't stop a read half way.
-            Task {
-                await refresh()
-                rest()
-            }
+            Task { await refresh() }
         }
     }
 
@@ -118,55 +117,54 @@ final class Calendars {
     func ask() async {
         do {
             try await source.ask()
-            problem = nil
+            await list()
         } catch {
             problem = "macOS couldn't ask: \(error.localizedDescription)"
         }
-        await list()
     }
 
-    /// Finds the calendars to choose from, for Settings.
+    /// Finds the calendars to choose from, for Settings, where access may also just have changed.
     func list() async {
-        access = source.access()
-        guard access == .allowed else { return }
-        do {
-            all = try await source.read(CalendarFile.window(at: .now, in: .autoupdatingCurrent), []).calendars
-            problem = nil
-        } catch {
-            problem = error.localizedDescription
-        }
+        isListing = true
+        await refresh()
     }
 
     /// Brings every file up to date. One read at a time: a change during it throws its result away and reads again, so a
     /// calendar just unticked can't come back.
     func refresh() async {
-        access = source.access()
         problem = nil
         tidy()
         isDue = true
         guard !isReading else { return }
         isReading = true
-        defer { isReading = false }
         while isDue {
             isDue = false
-            let asked = wanted
-            if asked.isEmpty { return }
-            let now = Date.now
-            let timeZone = TimeZone.autoupdatingCurrent
-            do {
-                let ids = Set(asked.flatMap { $0.calendars ?? [] }.map(\.id))
-                let reading = try await source.read(CalendarFile.window(at: now, in: timeZone), ids)
-                if choices(wanted) == choices(asked) {
-                    all = reading.calendars
-                    asked.forEach { update($0, from: reading, at: now, in: timeZone) }
-                } else {
-                    tidy()
-                    isDue = true
-                }
-            } catch {
-                // The old file stays, and says how old it is.
-                problem = error.localizedDescription
+            await read()
+        }
+        isReading = false
+        rest()
+    }
+
+    private func read() async {
+        let asked = wanted
+        guard access == .allowed, !asked.isEmpty || isListing else { return }
+        isListing = false
+        let now = Date.now
+        let timeZone = TimeZone.autoupdatingCurrent
+        let ids = Set(asked.flatMap { $0.calendars ?? [] }.map(\.id))
+        do {
+            let reading = try await source.read(CalendarFile.window(at: now, in: timeZone), ids)
+            all = reading.calendars
+            if choices(wanted) == choices(asked) {
+                asked.forEach { update($0, from: reading, at: now, in: timeZone) }
+            } else {
+                tidy()
+                isDue = true
             }
+        } catch {
+            // The old file stays, and says how old it is, unless what failed is the permission.
+            tidy()
+            if access == .allowed { problem = error.localizedDescription }
         }
     }
 
@@ -189,6 +187,7 @@ final class Calendars {
 
     /// Takes the file from every home that shouldn't have one now.
     private func tidy() {
+        access = source.access()
         let kept = Set(wanted.map(\.folder.path))
         unclear = unclear.filter { id, _ in wanted.contains { $0.id == id } }
         for path in folders.subtracting(kept) {
