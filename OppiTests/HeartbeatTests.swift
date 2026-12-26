@@ -147,7 +147,6 @@ struct HeartbeatTests {
     @Test(.timeLimit(.minutes(1))) @MainActor func oneThatWontListenIsEndedAnyway() async throws {
         let open = try session(Fixture(), listens: false)
         await open.end()
-        for _ in 0 ..< 40 where open.isRunning { try await Task.sleep(for: .milliseconds(100)) }
-        #expect(!open.isRunning)
+        #expect(!open.isRunning, "the app quits as soon as this returns")
     }
 }

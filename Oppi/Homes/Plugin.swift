@@ -117,7 +117,8 @@ struct Plugin: Sendable {
         }
         let file = home.appending(path: ".claude/settings.local.json")
         let settings = try? JSONDecoder().decode(Settings.self, from: Data(contentsOf: file))
-        let own = #/bun (?:"--config=[^"]+" --no-env-file )?"(/[^"]+)/src/cli\.ts" statusline(?:\s.*)?/#
+        // The plugin writes no path a shell would read as another one.
+        let own = #/bun (?:"--config=[^"$`\\]+" --no-env-file )?"(/[^"$`\\]+)/src/cli\.ts" statusline(?:\s.*)?/#
         return settings?.statusLine.command.wholeMatch(of: own).map { URL(filePath: String($0.1)) }
     }
 

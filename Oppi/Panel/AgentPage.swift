@@ -63,7 +63,6 @@ final class AgentPage: NSObject, Identifiable {
         guard !isRefreshing else { return }
         isRefreshing = true
         defer { isRefreshing = false }
-        self.plugin = plugin
         do {
             let version = plugin.version
             if pageVersion == nil || pageVersion != version {
@@ -72,6 +71,8 @@ final class AgentPage: NSObject, Identifiable {
                 try await load(plugin)
                 pageVersion = version
             }
+            // A click goes to the plugin that made the page, never to one that was turned down.
+            self.plugin = plugin
             guard isReady else { return }
             try await draw(redrawAfter: redrawAfter)
             problem = nil

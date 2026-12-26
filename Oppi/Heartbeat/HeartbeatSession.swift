@@ -64,20 +64,19 @@ final class HeartbeatSession: NSObject, @preconcurrency LocalProcessTerminalView
         await wait(upTo: 10) { [home, id] in HeartbeatRecord.read(home).lock?.isHeld(by: id) != true }
         await say("/exit")
         await wait(upTo: 5) { [weak self] in self?.isRunning != true }
-        if isRunning { stop() }
+        if isRunning { await stop() }
         window?.close()
     }
 
     // The shell ignores a plain request to end, and passes a hang-up on to what it runs.
-    private func stop() {
+    private func stop() async {
         let shell = terminal.process.shellPid
         terminal.terminate()
         kill(shell, SIGHUP)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-            guard let self, isRunning else { return }
-            kill(shell, SIGKILL)
-            finish()
-        }
+        await wait(upTo: 2) { !isRunning }
+        guard isRunning else { return }
+        kill(shell, SIGKILL)
+        finish()
     }
 
     // The line is cleared first, in case someone left words there, and Return comes on its own: sent together, the

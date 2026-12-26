@@ -119,7 +119,11 @@ struct PluginTests {
         try fixture.write(".claude/settings.local.json", #"{"statusLine":{"command":"bun \"--config=/My Code/agentlayer/bunfig.toml\" --no-env-file \"/My Code/agentlayer/src/cli.ts\" statusline"}}"#)
         #expect(Plugin.used(by: home)?.path == "/My Code/agentlayer")
         #expect(throws: Refusal.self, "a folder that isn't the plugin is never used") { try Plugin.validate(fixture.outside) }
-        for other in [#"~/my-status.sh"#, #"true # \"/evil/src/cli.ts\""#, #"echo \"/evil/src/cli.ts\" statusline; ~/my-status.sh"#] {
+        let others = [
+            #"~/my-status.sh"#, #"true # \"/evil/src/cli.ts\""#, #"echo \"/evil/src/cli.ts\" statusline; ~/my-status.sh"#,
+            #"bun \"/Users/$USER/x/src/cli.ts\" statusline"#, #"bun \"/x`id`/src/cli.ts\" statusline"#, #"bun \"/p\\\\q/src/cli.ts\" statusline"#,
+        ]
+        for other in others {
             try fixture.write(".claude/settings.local.json", #"{"statusLine":{"command":"\#(other)"}}"#)
             #expect(Plugin.used(by: home) == nil, "\(other) doesn't run it")
         }
