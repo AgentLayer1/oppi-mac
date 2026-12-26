@@ -59,16 +59,16 @@ final class Calendars {
         return agents.configuration.homes.filter { !$0.ticked.isEmpty }
     }
 
-    /// The homes this copy of the app wrote a file in, each with the calendars it was written from, kept so that one from a
-    /// calendar no longer ticked goes, a removed agent's included. Only these are ever deleted: a debug build must leave the
-    /// files of the Oppi in use alone.
+    /// The homes this copy of the app wrote a file in, each with every calendar the file there may hold, kept so that one
+    /// from a calendar no longer ticked goes, a removed agent's included. Only these are ever deleted: a debug build must
+    /// leave the files of the Oppi in use alone.
     private var written: [String: [CalendarChoice.ID]] {
         get { defaults.dictionary(forKey: Self.writtenKey) as? [String: [CalendarChoice.ID]] ?? [:] }
         set { defaults.set(newValue, forKey: Self.writtenKey) }
     }
 
-    /// Watches for whatever can change a file, for as long as the app runs. With nothing ticked nothing is read, and no
-    /// timer runs.
+    /// Watches for whatever can change a file, for as long as the app runs. With nothing ticked nothing is read, and once
+    /// no file is left no timer runs.
     func start() {
         watchSettings()
         // An account that syncs changes many events at once, which is one refresh.
@@ -106,10 +106,10 @@ final class Calendars {
         }
     }
 
-    /// Looks again in half an hour, in case macOS never said something changed.
+    /// Looks again in half an hour, in case macOS never said something changed or a file couldn't be taken away.
     private func rest() {
         resting?.cancel()
-        resting = wanted.isEmpty ? nil : Task {
+        resting = wanted.isEmpty && written.isEmpty ? nil : Task {
             try await Task.sleep(for: .seconds(30 * 60), tolerance: .seconds(5 * 60))
             refresh(after: .zero)
         }
@@ -158,6 +158,7 @@ final class Calendars {
             all = reading.calendars
             if choices(wanted) == choices(asked) {
                 asked.forEach { update($0, from: reading, at: now, in: timeZone) }
+                if all.isEmpty { problem = "macOS listed no calendars." }
             } else {
                 tidy()
                 isDue = true
@@ -181,8 +182,10 @@ final class Calendars {
         let file = CalendarFile(reading.candidates, names: names, at: now, in: timeZone)
         unclear[home.id] = file.unclear
         attempt {
-            written[home.folder.path] = ticked.sorted()
+            // Until the new file is in place, the old one's calendars still count.
+            written[home.folder.path] = ticked.union(written[home.folder.path] ?? []).sorted()
             try file.write(to: home)
+            written[home.folder.path] = ticked.sorted()
         }
     }
 
@@ -200,7 +203,8 @@ final class Calendars {
     private func remove(from home: AgentHome) {
         unclear[home.id] = nil
         attempt {
-            guard written[home.folder.path] != nil else { return }
+            // A home that isn't there can be on a disk that comes back, so its file is still owed.
+            guard written[home.folder.path] != nil, FileManager.default.fileExists(atPath: home.folder.path) else { return }
             try CalendarFile.remove(from: home)
             written[home.folder.path] = nil
         }

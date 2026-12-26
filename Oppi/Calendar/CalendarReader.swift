@@ -25,7 +25,6 @@ actor CalendarReader {
     /// Every calendar there is, and what is in the ones asked for.
     func read(_ window: DateInterval, of ids: Set<CalendarChoice.ID>) throws -> CalendarReading {
         let calendars = store.calendars(for: .event)
-        guard !calendars.isEmpty else { throw Refusal("macOS listed no calendars.") }
         let asked = calendars.filter { ids.contains($0.calendarIdentifier) }
         // macOS takes an empty list to mean every calendar.
         let events = asked.isEmpty ? [] : store.events(matching: store.predicateForEvents(withStart: window.start, end: window.end, calendars: asked))

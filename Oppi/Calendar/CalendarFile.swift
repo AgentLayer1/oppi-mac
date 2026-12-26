@@ -139,7 +139,9 @@ extension CalendarFile {
 
     /// Takes away the file itself, or a link planted in its place, and never what the link leads to.
     static func remove(from home: AgentHome) throws {
-        guard (try? FileManager.default.attributesOfItem(atPath: home.calendarFile.path)) != nil else { return }
+        var info = stat()
+        // Only gone when macOS says so: one that can't be looked at is still there.
+        guard lstat(home.calendarFile.path, &info) == 0 || errno != ENOENT else { return }
         try inFolder(of: home) { folder, name in
             guard unlinkat(folder, name, 0) == 0 || errno == ENOENT else { throw failure(home) }
         }

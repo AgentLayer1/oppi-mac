@@ -218,16 +218,61 @@ final class CalendarsTests {
         #expect(file == nil)
     }
 
+    @Test func aFileThatCouldNotBeChangedOrLookedAtStillLosesWhatWasUntickedLater() async throws {
+        let cache = fixture.home.folder.appending(path: ".state/cache").path
+        func allow(_ mode: Int) throws { try FileManager.default.setAttributes([.posixPermissions: mode], ofItemAtPath: cache) }
+        tick(Self.family)
+        tick(Self.work)
+        await calendars.refresh()
+
+        // Neither taken away nor replaced, so it still holds both.
+        try allow(0o500)
+        tick(Self.family, false)
+        await calendars.refresh()
+        #expect(file?.contains("Event in Family") == true && calendars.problem != nil)
+        try allow(0o700)
+        mac.during = { throw Refusal("No calendars.") }
+        await calendars.refresh()
+        #expect(file == nil)
+
+        mac.during = nil
+        await calendars.refresh()
+        #expect(file?.contains("Event in Work") == true)
+        try allow(0)
+        tick(Self.work, false)
+        await calendars.refresh()
+        try allow(0o700)
+        #expect(file != nil && calendars.problem != nil)
+        await calendars.refresh()
+        #expect(file == nil)
+    }
+
+    @Test func aHomeOnADiskThatWasAwayLosesItsFileOnceItIsBack() async throws {
+        tick(Self.family)
+        await calendars.refresh()
+        let away = fixture.outside.appending(path: "away")
+        try FileManager.default.moveItem(at: fixture.home.folder, to: away)
+        agents.remove(fixture.home.id)
+        await calendars.refresh()
+        #expect(calendars.problem == nil)
+        try FileManager.default.moveItem(at: away, to: fixture.home.folder)
+        #expect(file != nil)
+        await calendars.refresh()
+        #expect(file == nil)
+    }
+
     @Test func withOneTickedCalendarMissingNothingIsSaidRatherThanThatItsDaysAreFree() async {
         tick(Self.family)
         tick(Self.work)
         await calendars.refresh()
-        mac.calendars = [Self.family]
-        await calendars.refresh()
-        #expect(file == nil)
-        mac.calendars = [Self.family, Self.work]
-        await calendars.refresh()
-        #expect(file?.contains("Event in Work") == true)
+        for left in [[Self.family], []] {
+            mac.calendars = left
+            await calendars.refresh()
+            #expect(file == nil && (calendars.problem != nil) == left.isEmpty)
+            mac.calendars = [Self.family, Self.work]
+            await calendars.refresh()
+            #expect(file?.contains("Event in Work") == true && calendars.problem == nil)
+        }
     }
 
     @Test func macOSIsAskedOnlyWhenTheOperatorPressesAllow() async {
