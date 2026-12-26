@@ -23,6 +23,7 @@
         /// Set side by side in one wide picture, `overview`.
         private static let overview = ["jobs", "panel", "reports"]
 
+        private static let family = CalendarChoice(id: "Family", title: "Family", account: "iCloud")
         private static let calendar = CalendarSource(access: { .allowed }, ask: {}, read: { _, _ in
             let names = [("Family", "iCloud"), ("Home", "iCloud"), ("Work", "Google"), ("Holidays", "Other")]
             return CalendarReading(calendars: names.map { CalendarChoice(id: $0.0, title: $0.0, account: $0.1) }, candidates: [])
@@ -57,7 +58,7 @@
             guard let defaults = UserDefaults(suiteName: Self.suite) else { throw Refusal("No preferences to use.") }
             defer { defaults.removePersistentDomain(forName: Self.suite) }
             let homes = ["Oppi", "Nova", "Scout"].enumerated().map { index, name in
-                AgentHome(id: UUID(), folder: agentsFolder.appending(path: name), heartbeat: HeartbeatSettings(isOn: index < 2, engine: index == 1 ? .checks : .claude))
+                AgentHome(id: UUID(), folder: agentsFolder.appending(path: name), heartbeat: HeartbeatSettings(isOn: index < 2, engine: index == 1 ? .checks : .claude), calendars: index == 0 ? [Self.family] : nil)
             }
             Configuration(homes: homes, pluginFolder: plugin).save(to: defaults)
             defaults.set(Self.height, forKey: PanelController.heightKey)
