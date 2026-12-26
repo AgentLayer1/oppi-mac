@@ -42,7 +42,7 @@
 
 ## Get started
 
-You need macOS 26, [Xcode 27.3](https://developer.apple.com/xcode/) or later to build it, and an [AgentLayer agent](https://agentlayer.one/docs/getting-started/quickstart) already set up, on a version of the plugin newer than 1.7.0. Oppi uses `zsh` to start things, so `bun` and `claude` must work in a `zsh` terminal.
+You need macOS 26, [Xcode 27.3](https://developer.apple.com/xcode/) or later to build it, and an [AgentLayer agent](https://agentlayer.one/docs/getting-started/quickstart) already set up, on version 1.8.0 or later of the plugin. Oppi uses `zsh` to start things, so `bun` and `claude` must work in a `zsh` terminal.
 
 ```bash
 git clone https://github.com/AgentLayer1/oppi-mac.git

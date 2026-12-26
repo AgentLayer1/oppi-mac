@@ -84,6 +84,13 @@ struct PluginTests {
         #expect(Set(environment.keys).isSubset(of: ["HOME", "USER", "LANG", "TMPDIR", "PATH", "AGENT_HOME", "AGENTLAYER_APP"]))
     }
 
+    @Test func aProgramAlwaysKnowsTheOperatorsHome() {
+        #expect(Subprocess.home.hasPrefix("/Users/"))
+        #expect(Subprocess.inherited(["PATH": "/bin"]) == ["PATH": "/bin", "HOME": Subprocess.home])
+        for broken in ["", "/"] { #expect(Subprocess.inherited(["HOME": broken])["HOME"] == Subprocess.home) }
+        #expect(Subprocess.inherited(["HOME": "/Users/ada"])["HOME"] == "/Users/ada")
+    }
+
     @Test func theFirstAgentBringsThePluginItsStatusLineRuns() throws {
         let fixture = try Fixture()
         let home = fixture.home.folder

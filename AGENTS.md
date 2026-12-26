@@ -28,7 +28,7 @@ A menu bar app beside the agentlayer plugin. It shows each agent's sidebar in a 
 - **Click lines are forwarded unread.** The plugin's `parseLine` is the only grammar.
 - **Keep it thin:** one target, one test bundle, one dependency (SwiftTerm, pinned to the newest version whose build needs no plugin approved), no helper program. `Workstation` is the only protocol, because it comes in kinds.
 - **Tests cover what could run the wrong thing or lose data.** They use throwaway homes (`Fixture`), never a real one, and never a running cmux or Rex.
-- A change to what the app and the plugin say to each other goes in both. One that breaks an older side raises `Plugin.protocolVersion` and the plugin's `ping` together.
+- A change to what the app and the plugin say to each other goes in both. One that breaks an older side raises `Plugin.protocolVersion` and the plugin's `ping` together. That number is the check, never the plugin's version: 1.8.0 is the first that answers with one.
 
 ## Build
 

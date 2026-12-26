@@ -29,7 +29,7 @@ struct Plugin: Sendable {
     }
 
     func environment(for home: AgentHome) -> [String: String] {
-        let own = ProcessInfo.processInfo.environment.filter { ["HOME", "USER", "LANG", "TMPDIR"].contains($0.key) }
+        let own = Subprocess.inherited().filter { ["HOME", "USER", "LANG", "TMPDIR"].contains($0.key) }
         return own.merging([
             "PATH": "\(URL(filePath: bun).deletingLastPathComponent().path):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
             "AGENT_HOME": home.folder.path,
@@ -66,7 +66,7 @@ struct Plugin: Sendable {
             throw Refusal("\(home.folder.path) isn't an agent's home.")
         }
         guard let version = ping.protocol else {
-            throw Refusal("This plugin is too old for Oppi. Update it, then try again.")
+            throw Refusal("Oppi needs version 1.8.0 or later of the plugin. Update it, then try again.")
         }
         guard version == Self.protocolVersion else {
             throw Refusal(version > Self.protocolVersion ? "Update Oppi: the plugin is newer." : "Update the plugin: Oppi is newer.")

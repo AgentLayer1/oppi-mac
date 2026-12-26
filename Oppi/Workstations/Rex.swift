@@ -15,7 +15,8 @@ struct Rex: Workstation {
             _ = try await rex(["ls", "--json"])
             return .ready
         } catch {
-            return .failed(error.localizedDescription)
+            let why = error.localizedDescription
+            return .failed(why.contains("no Rex server is running") ? "Rex isn't open. Open it, then check again." : why)
         }
     }
 

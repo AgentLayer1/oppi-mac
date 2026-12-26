@@ -18,6 +18,15 @@ struct ProcessResult: Equatable, Sendable {
 typealias RunProgram = @Sendable (_ program: String, _ arguments: [String]) async throws -> ProcessResult
 
 enum Subprocess {
+    /// What a program gets unless it is given its own: the app's environment, always with the home folder. An app can be
+    /// opened without one, and a program then looks for its files in /Library instead of the operator's.
+    static func inherited(_ own: [String: String] = ProcessInfo.processInfo.environment) -> [String: String] {
+        own.merging(["HOME": home]) { mine, real in ["", "/"].contains(mine) ? real : mine }
+    }
+
+    /// The operator's home folder as the account names it, whatever the environment says.
+    static let home = getpwuid(getuid()).map { String(cString: $0.pointee.pw_dir) } ?? NSHomeDirectory()
+
     /// Runs a program to its end, or stops it at the timeout or when the task is cancelled.
     static func run(
         _ program: String,
@@ -29,7 +38,7 @@ enum Subprocess {
         let process = Process()
         process.executableURL = URL(filePath: program)
         process.arguments = arguments
-        process.environment = environment
+        process.environment = environment ?? inherited()
         process.currentDirectoryURL = directory
         process.standardInput = FileHandle.nullDevice
         let (output, errors) = (try Capture(), try Capture())
