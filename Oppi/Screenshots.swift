@@ -20,10 +20,13 @@
         ]
         private static let looks = [(NSAppearance.Name.darkAqua, ""), (.aqua, "-light")]
         private static let height: CGFloat = 860
+        /// Set side by side in one wide picture, `overview`.
+        private static let overview = ["jobs", "panel", "reports"]
 
         private let agentsFolder: URL
         private let plugin: URL
         private let pictures: URL
+        private var taken: [String: CGImage] = [:]
 
         /// `screenshots <agents folder> <plugin folder> <pictures folder>`, else nil.
         init?(_ arguments: [String]) {
@@ -69,6 +72,9 @@
             for (name, sections, key) in Self.views {
                 try await open(sections, press: key, in: agents)
                 try await save(panel.window, as: name)
+            }
+            for (_, suffix) in Self.looks {
+                try write(Self.floating(Self.overview.compactMap { taken[$0 + suffix] }), as: "overview" + suffix)
             }
             settings.window.ignoresMouseEvents = true
             // An app with no Dock icon isn't brought to the front on its own word, and its window then looks inactive.
@@ -125,7 +131,12 @@
             setup.ignoreShadowsSingleWindow = true
             setup.showsCursor = false
             let image = try await SCScreenshotManager.captureImage(contentFilter: SCContentFilter(desktopIndependentWindow: found), configuration: setup)
-            guard let png = NSBitmapImageRep(cgImage: Self.floating(image)).representation(using: .png, properties: [:]) else {
+            taken[name] = image
+            try write(Self.floating([image]), as: name)
+        }
+
+        private func write(_ image: CGImage?, as name: String) throws {
+            guard let png = image.flatMap({ NSBitmapImageRep(cgImage: $0).representation(using: .png, properties: [:]) }) else {
                 throw Refusal("\(name) couldn't be saved.")
             }
             let file = pictures.appending(path: "\(name).png")
@@ -133,17 +144,22 @@
             print(file.path)
         }
 
-        /// The window with a soft shadow round it, on nothing, so it sits on any page.
-        private static func floating(_ window: CGImage) -> CGImage {
+        /// The windows in a row, each with a soft shadow round it, on nothing, so they sit on any page.
+        private static func floating(_ windows: [CGImage]) -> CGImage? {
             let margin = 96
+            let width = windows.map(\.width).reduce(margin) { $0 + $1 + margin }
             guard let canvas = CGContext(
-                data: nil, width: window.width + margin * 2, height: window.height + margin * 2, bitsPerComponent: 8, bytesPerRow: 0,
+                data: nil, width: width, height: (windows.map(\.height).max() ?? 0) + margin * 2, bitsPerComponent: 8, bytesPerRow: 0,
                 space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB(),
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue
-            ) else { return window }
+            ) else { return nil }
             canvas.setShadow(offset: CGSize(width: 0, height: -20), blur: 64, color: CGColor(gray: 0, alpha: 0.35))
-            canvas.draw(window, in: CGRect(x: margin, y: margin, width: window.width, height: window.height))
-            return canvas.makeImage() ?? window
+            var left = margin
+            for window in windows {
+                canvas.draw(window, in: CGRect(x: left, y: margin, width: window.width, height: window.height))
+                left += window.width + margin
+            }
+            return canvas.makeImage()
         }
     }
 #endif
