@@ -64,6 +64,12 @@ struct CalendarFile: Encodable, Equatable {
     let timeZone: String
     let pendingInvitations: Int
     let events: [Event]
+    /// Events left out as unclear, for Settings to say. Never written.
+    let unclear: Int
+
+    private enum CodingKeys: CodingKey {
+        case v, notice, updatedAt, from, to, timeZone, pendingInvitations, events
+    }
 
     private static let days = 30
     private static let titleLimit = 120
@@ -90,6 +96,7 @@ struct CalendarFile: Encodable, Equatable {
         to = window.end.addingTimeInterval(-1).formatted(date)
         self.timeZone = timeZone.identifier
         pendingInvitations = Set(shown.filter { $0.answer == .undecided }.map(\.series)).count
+        unclear = Set(shown.filter { $0.answer == .unclear }.map(\.series)).count
         events = shown
             .filter { [.mine, .accepted].contains($0.answer) }
             .sorted { ($0.start, $0.title) < ($1.start, $1.title) }
@@ -107,6 +114,45 @@ struct CalendarFile: Encodable, Equatable {
                 }
                 return shown
             }
+    }
+}
+
+extension CalendarFile {
+    /// A new file only the operator can read, moved over the old one. A move replaces a link planted there and never follows it.
+    func write(to home: AgentHome) throws {
+        let folder = try Self.folder(of: home)
+        let data = try JSONEncoder().encode(self)
+        let draft = "\(folder)/.calendar-\(UUID().uuidString)"
+        let descriptor = open(draft, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+        guard descriptor >= 0 else { throw Self.failure(home) }
+        do {
+            let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+            try handle.write(contentsOf: data)
+            try handle.close()
+            guard rename(draft, "\(folder)/\(home.calendarFile.lastPathComponent)") == 0 else { throw Self.failure(home) }
+        } catch {
+            unlink(draft)
+            throw error
+        }
+    }
+
+    /// Takes away the file itself, or a link planted in its place, and never what the link leads to.
+    static func remove(from home: AgentHome) throws {
+        guard (try? FileManager.default.attributesOfItem(atPath: home.calendarFile.path)) != nil else { return }
+        let file = try "\(folder(of: home))/\(home.calendarFile.lastPathComponent)"
+        guard unlink(file) == 0 || errno == ENOENT else { throw failure(home) }
+    }
+
+    /// Where the file goes, every link followed. An agent can link its folder to somewhere else.
+    private static func folder(of home: AgentHome) throws -> String {
+        guard let root = RealPath(home.folder.path), let folder = RealPath(home.calendarFile.deletingLastPathComponent().path), folder.isInside(root) else {
+            throw Refusal("\(home.folder.lastPathComponent) has no folder of its own for the calendar.")
+        }
+        return folder.path
+    }
+
+    private static func failure(_ home: AgentHome) -> Refusal {
+        Refusal("The calendar in \(home.folder.lastPathComponent) couldn't be changed: \(String(cString: strerror(errno))).")
     }
 }
 

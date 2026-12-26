@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: PanelController?
     private var settings: SettingsWindow?
     private var heartbeats: Heartbeats?
+    private var calendars: Calendars?
     private let updates = Updates()
     /// Set once quitting needs no question: agreed to, a newer copy taking over, or the Mac shutting down.
     private var mayQuit = false
@@ -24,7 +25,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UNUserNotificationCenter.current().delegate = self
         let heartbeats = Heartbeats(agents: agents)
         self.heartbeats = heartbeats
-        let settings = SettingsWindow(agents: agents, heartbeats: heartbeats, updates: updates)
+        let calendars = Calendars(agents: agents)
+        self.calendars = calendars
+        let settings = SettingsWindow(agents: agents, heartbeats: heartbeats, calendars: calendars, updates: updates)
         self.settings = settings
         panel = PanelController(agents: agents, heartbeats: heartbeats, updates: updates, openSettings: settings.show) { [updates] in
             settings.showUpdates()

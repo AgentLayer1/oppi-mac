@@ -6,12 +6,15 @@ struct AgentHome: Codable, Identifiable, Hashable, Sendable {
     let folder: URL
     /// Optional so a list saved before this existed still reads.
     var heartbeat: HeartbeatSettings?
+    /// What the operator ticked for this agent. Optional for the same reason.
+    var calendars: [CalendarChoice]?
 
     /// The page's own address, which its links are read against. What loads there comes from the plugin, not this file.
     var page: URL { folder.appending(path: "dashboard.sidebar.html") }
     var feed: URL { folder.appending(path: ".state/cache/sidebar/data.json") }
     var heartbeatView: URL { folder.appending(path: ".state/cache/heartbeat.json") }
     var runnerLock: URL { folder.appending(path: ".state/live/heartbeat/runner.json") }
+    var calendarFile: URL { folder.appending(path: ".state/cache/calendar.json") }
 }
 
 /// The agent's name and emoji, as its sidebar data gives them.

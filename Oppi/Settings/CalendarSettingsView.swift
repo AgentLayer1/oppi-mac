@@ -2,40 +2,26 @@ import AppKit
 import SwiftUI
 
 struct CalendarSettingsView: View {
-    let reader: CalendarReader
-    @State private var access = CalendarReader.access
-    @State private var problem: String?
+    let calendars: Calendars
 
     var body: some View {
         Form {
             Section {
                 LabeledContent("Calendar access") {
-                    switch access {
+                    switch calendars.access {
                     case .allowed: Label("Allowed", systemImage: "checkmark")
-                    case .notAsked: Button("Allow") { ask() }
+                    case .notAsked: Button("Allow") { Task { await calendars.ask() } }
                     case .refused: Button("Open System Settings") { openSystemSettings() }
                     }
                 }
             } footer: {
-                Text(problem ?? "Oppi only reads your calendar. It never adds, changes or removes anything.")
+                Text(calendars.problem ?? "Oppi only reads your calendar. It never adds, changes or removes anything.")
             }
         }
         .formStyle(.grouped)
-        .onAppear { access = CalendarReader.access }
+        .task { await calendars.list() }
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
-            access = CalendarReader.access
-        }
-    }
-
-    private func ask() {
-        Task {
-            do {
-                try await reader.askPermission()
-                problem = nil
-            } catch {
-                problem = "macOS couldn't ask: \(error.localizedDescription)"
-            }
-            access = CalendarReader.access
+            Task { await calendars.list() }
         }
     }
 

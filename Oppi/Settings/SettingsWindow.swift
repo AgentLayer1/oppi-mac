@@ -8,11 +8,11 @@ final class SettingsWindow {
     let window: NSWindow
     let tabs = NSTabViewController()
 
-    init(agents: Agents, heartbeats: Heartbeats, updates: Updates) {
+    init(agents: Agents, heartbeats: Heartbeats, calendars: Calendars, updates: Updates) {
         tabs.tabStyle = .toolbar
         tabs.addTabViewItem(Self.section("Agents", "person.2", AgentSettings(agents: agents)))
         tabs.addTabViewItem(Self.section("Heartbeat", "waveform.path.ecg", HeartbeatSettingsView(agents: agents, heartbeats: heartbeats)))
-        tabs.addTabViewItem(Self.section("Calendar", "calendar", CalendarSettingsView(reader: CalendarReader())))
+        tabs.addTabViewItem(Self.section("Calendar", "calendar", CalendarSettingsView(calendars: calendars)))
         tabs.addTabViewItem(Self.section("Notifications", "bell", NotificationSettings(agents: agents)))
         tabs.addTabViewItem(Self.section("Workstation", "macwindow", WorkstationSettings(agents: agents)))
         tabs.addTabViewItem(Self.section("General", "gearshape", GeneralSettings(agents: agents, updates: updates)))

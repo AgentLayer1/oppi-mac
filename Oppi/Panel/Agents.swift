@@ -96,6 +96,14 @@ final class Agents {
         }
     }
 
+    func show(_ calendar: CalendarChoice, _ isOn: Bool, to id: AgentHome.ID) {
+        change {
+            guard let index = $0.homes.firstIndex(where: { $0.id == id }) else { return }
+            let others = ($0.homes[index].calendars ?? []).filter { $0.id != calendar.id }
+            $0.homes[index].calendars = isOn ? others + [calendar] : others
+        }
+    }
+
     func choose(_ workstation: WorkstationName) {
         change { $0.workstation = workstation }
     }

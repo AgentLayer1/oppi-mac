@@ -23,6 +23,11 @@
         /// Set side by side in one wide picture, `overview`.
         private static let overview = ["jobs", "panel", "reports"]
 
+        private static let calendar = CalendarSource(access: { .allowed }, ask: {}, read: { _, _ in
+            let names = [("Family", "iCloud"), ("Home", "iCloud"), ("Work", "Google"), ("Holidays", "Other")]
+            return CalendarReading(calendars: names.map { CalendarChoice(id: $0.0, title: $0.0, account: $0.1) }, candidates: [])
+        })
+
         private let agentsFolder: URL
         private let plugin: URL
         private let pictures: URL
@@ -61,7 +66,7 @@
             let heartbeats = Heartbeats(agents: agents, states: [homes[0].id: .working, homes[1].id: .checking])
             let updates = Updates()
             updates.isAutomatic = true
-            let settings = SettingsWindow(agents: agents, heartbeats: heartbeats, updates: updates)
+            let settings = SettingsWindow(agents: agents, heartbeats: heartbeats, calendars: Calendars(agents: agents, source: Self.calendar, defaults: defaults), updates: updates)
             let panel = PanelController(agents: agents, heartbeats: heartbeats, updates: updates, defaults: defaults, openSettings: settings.show) {}
             try FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
 

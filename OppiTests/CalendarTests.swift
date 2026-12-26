@@ -121,3 +121,176 @@ struct CalendarFileTests {
         """)
     }
 }
+
+@MainActor
+final class CalendarsTests {
+    private nonisolated static let family = CalendarChoice(id: "family", title: "Family", account: "iCloud")
+    private nonisolated static let work = CalendarChoice(id: "work", title: "Work", account: "Google")
+
+    /// The Mac's calendar, as far as a test can change it.
+    private final class Mac: @unchecked Sendable {
+        var access = CalendarAccess.allowed
+        var calendars = [family, work]
+        var reads = 0
+        /// Runs in the middle of a read.
+        var during: (@MainActor () async throws -> Void)?
+    }
+
+    private let mac = Mac()
+    private let fixture: Fixture
+    private let agents: Agents
+    private let calendars: Calendars
+    private let suite = "one.agentlayer.oppi.tests.\(UUID().uuidString)"
+    private let defaults: UserDefaults
+
+    deinit { UserDefaults.standard.removePersistentDomain(forName: suite) }
+
+    init() throws {
+        fixture = try Fixture()
+        try fixture.write(".state/cache/other.json", "{}")
+        defaults = try #require(UserDefaults(suiteName: suite))
+        Configuration(homes: [fixture.home]).save(to: defaults)
+        agents = Agents(defaults: defaults)
+        calendars = Calendars(agents: agents, source: Self.source(mac), defaults: defaults)
+    }
+
+    private static func source(_ mac: Mac) -> CalendarSource {
+        CalendarSource(access: { mac.access }, ask: {}, read: { @MainActor _, ids in
+            mac.reads += 1
+            let found = mac.calendars
+            try await mac.during?()
+            let events = found.filter { ids.contains($0.id) }.map {
+                CalendarCandidate(
+                    series: $0.id, title: "Event in \($0.title)", start: .now, end: .now.addingTimeInterval(60),
+                    isAllDay: false, isCancelled: false, calendar: $0.id, answer: .mine
+                )
+            }
+            return CalendarReading(calendars: found, candidates: events)
+        })
+    }
+
+    private var file: String? { try? String(contentsOf: fixture.home.calendarFile, encoding: .utf8) }
+
+    private func tick(_ calendar: CalendarChoice, _ isOn: Bool = true) {
+        agents.show(calendar, isOn, to: fixture.home.id)
+    }
+
+    @Test func anAgentGetsOnlyWhatIsTickedForItInAFileOnlyTheOperatorReads() async throws {
+        await calendars.refresh()
+        #expect(file == nil && mac.reads == 0, "nothing ticked, so nothing is even read")
+        tick(Self.family)
+        await calendars.refresh()
+        #expect(file?.contains("Event in Family") == true && file?.contains("Work") == false)
+        let mode = try FileManager.default.attributesOfItem(atPath: fixture.home.calendarFile.path)[.posixPermissions] as? Int
+        #expect(mode == 0o600)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.home.folder.path + "/.state/cache").sorted() == ["calendar.json", "other.json"])
+    }
+
+    @Test func untickingTakesItsEventsAwayAndTheLastOneTheFile() async {
+        tick(Self.family)
+        tick(Self.work)
+        await calendars.refresh()
+        tick(Self.family, false)
+        await calendars.refresh()
+        #expect(file?.contains("Event in Work") == true && file?.contains("Family") == false)
+        tick(Self.work, false)
+        await calendars.refresh()
+        #expect(file == nil)
+    }
+
+    @Test func oneUntickedDuringAReadCannotComeBack() async {
+        tick(Self.family)
+        tick(Self.work)
+        mac.during = { [self] in
+            mac.during = nil
+            tick(Self.family, false)
+            await calendars.refresh()
+        }
+        await calendars.refresh()
+        #expect(mac.reads == 2)
+        #expect(file?.contains("Event in Work") == true && file?.contains("Family") == false)
+    }
+
+    @Test func aWithdrawnPermissionTakesTheFileEvenDuringARead() async {
+        tick(Self.family)
+        await calendars.refresh()
+        #expect(file != nil)
+        mac.during = { [mac] in mac.access = .refused }
+        await calendars.refresh()
+        #expect(file == nil)
+    }
+
+    @Test func aRemovedAgentsFileGoesEvenAfterARestart() async {
+        tick(Self.family)
+        await calendars.refresh()
+        agents.remove(fixture.home.id)
+        await calendars.refresh()
+        #expect(file == nil)
+
+        Configuration(homes: [fixture.home]).save(to: defaults)
+        let before = Agents(defaults: defaults)
+        before.show(Self.family, true, to: fixture.home.id)
+        await Calendars(agents: before, source: Self.source(mac), defaults: defaults).refresh()
+        #expect(file != nil)
+        before.remove(fixture.home.id)
+        await Calendars(agents: Agents(defaults: defaults), source: Self.source(mac), defaults: defaults).refresh()
+        #expect(file == nil)
+    }
+
+    @Test func aFileThisCopyDidNotWriteIsLeftAlone() async throws {
+        try fixture.write(".state/cache/calendar.json", "another Oppi's")
+        await calendars.refresh()
+        #expect(file == "another Oppi's")
+    }
+
+    @Test func aFailedReadKeepsTheOldFileAndAMissingCalendarSharesNothing() async {
+        tick(Self.family)
+        await calendars.refresh()
+        let old = file
+        mac.during = { throw Refusal("No calendars.") }
+        await calendars.refresh()
+        #expect(file == old && old != nil && calendars.problem == "No calendars.")
+
+        // Another calendar with the same name isn't the one that was ticked.
+        mac.during = nil
+        mac.calendars = [CalendarChoice(id: "new", title: "Family", account: "iCloud"), Self.work]
+        await calendars.refresh()
+        #expect(file == nil && calendars.problem == nil)
+    }
+
+    @Test func aPlantedLinkIsReplacedAndNeverFollowed() async throws {
+        let target = fixture.outside.appending(path: "notes.txt")
+        try Data("mine".utf8).write(to: target)
+        _ = try fixture.link(".state/cache/calendar.json", to: target)
+        tick(Self.family)
+        await calendars.refresh()
+        #expect(try String(contentsOf: target, encoding: .utf8) == "mine")
+        #expect(try FileManager.default.attributesOfItem(atPath: fixture.home.calendarFile.path)[.type] as? FileAttributeType == .typeRegular)
+
+        try FileManager.default.removeItem(at: fixture.home.calendarFile)
+        _ = try fixture.link(".state/cache/calendar.json", to: target)
+        tick(Self.family, false)
+        await calendars.refresh()
+        #expect(try String(contentsOf: target, encoding: .utf8) == "mine" && file == nil)
+    }
+
+    @Test func aFolderLinkedOutOfTheHomeIsRefused() async throws {
+        let cache = fixture.home.folder.appending(path: ".state/cache")
+        try FileManager.default.removeItem(at: cache)
+        _ = try fixture.link(".state/cache", to: fixture.outside)
+        try Data("not ours".utf8).write(to: fixture.outside.appending(path: "calendar.json"))
+        tick(Self.family)
+        await calendars.refresh()
+        #expect(calendars.problem != nil)
+        tick(Self.family, false)
+        await calendars.refresh()
+        #expect(try String(contentsOf: fixture.outside.appending(path: "calendar.json"), encoding: .utf8) == "not ours")
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.outside.path) == ["calendar.json"])
+    }
+
+    @Test func anAgentSavedBeforeCalendarsStillReads() throws {
+        let old = #"{"homes":[{"id":"\#(UUID().uuidString)","folder":"file:///a/","heartbeat":{"isOn":true,"everyMinutes":30,"engine":"claude"}}],"workstation":"rex"}"#
+        let read = try JSONDecoder().decode(Configuration.self, from: Data(old.utf8))
+        #expect(read.homes.first?.calendars == nil && read.homes.first?.heartbeat?.isOn == true)
+    }
+}
