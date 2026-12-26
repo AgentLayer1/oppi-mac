@@ -48,9 +48,10 @@ enum Command: Equatable {
             case let .openFile(home, path):
                 try await openDocument(HomeFile(home: added(home, in: configuration), path: path).url)
             case let .notify(home, title):
-                let notice = try Notice(home: added(home, in: configuration), title: title, body: prompt())
-                // Taken without a word, since a refusal makes the plugin show its own.
-                if configuration.isQuiet != true { try await show(notice) }
+                // Taken without a word when they're off, whatever it says, since a refusal makes the plugin show its own.
+                if configuration.isQuiet != true {
+                    try await show(Notice(home: added(home, in: configuration), title: title, body: prompt()))
+                }
             case let .unknown(word):
                 throw Refusal("This Oppi doesn't know \(word). Update the app.")
             }

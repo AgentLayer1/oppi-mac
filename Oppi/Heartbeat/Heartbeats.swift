@@ -183,11 +183,12 @@ final class Heartbeats {
     }
 
     private func checks(for home: AgentHome) -> HeartbeatChecks {
-        var checked: URL?
+        var checked: (folder: URL, version: Date?)?
         return HeartbeatChecks(home: home) { [agents] in
             let plugin = try await agents.plugin()
-            if checked != plugin.folder { try await plugin.check(home) }
-            checked = plugin.folder
+            let version = plugin.version
+            if checked?.folder != plugin.folder || checked?.version != version { try await plugin.check(home) }
+            checked = (plugin.folder, version)
             try await plugin.tick(home)
         } off: { [agents] in
             try? await agents.plugin().turnOff(home)

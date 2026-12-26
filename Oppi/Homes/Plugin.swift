@@ -108,7 +108,8 @@ struct Plugin: Sendable {
     }
 
     /// The plugin a home's status line runs, read once, when the operator adds their first agent. The host already runs
-    /// that path in every session of the home, so taking it here trusts nothing new.
+    /// that path in every session of the home, so taking it here trusts nothing new. Only the plugin's own line counts: any
+    /// other can name a folder the host never runs.
     static func used(by home: URL) -> URL? {
         struct Settings: Decodable {
             struct StatusLine: Decodable { let command: String }
@@ -116,7 +117,8 @@ struct Plugin: Sendable {
         }
         let file = home.appending(path: ".claude/settings.local.json")
         let settings = try? JSONDecoder().decode(Settings.self, from: Data(contentsOf: file))
-        return settings?.statusLine.command.firstMatch(of: #/"(/[^"]+)/src/cli\.ts"/#).map { URL(filePath: String($0.1)) }
+        let own = #/bun (?:"--config=[^"]+" --no-env-file )?"(/[^"]+)/src/cli\.ts" statusline(?:\s.*)?/#
+        return settings?.statusLine.command.wholeMatch(of: own).map { URL(filePath: String($0.1)) }
     }
 
     /// Has the operator's shell run a line and end. With job control on (`+m` turns it off), an app started from a

@@ -119,8 +119,10 @@ struct PluginTests {
         try fixture.write(".claude/settings.local.json", #"{"statusLine":{"command":"bun \"--config=/My Code/agentlayer/bunfig.toml\" --no-env-file \"/My Code/agentlayer/src/cli.ts\" statusline"}}"#)
         #expect(Plugin.used(by: home)?.path == "/My Code/agentlayer")
         #expect(throws: Refusal.self, "a folder that isn't the plugin is never used") { try Plugin.validate(fixture.outside) }
-        try fixture.write(".claude/settings.local.json", #"{"statusLine":{"command":"~/my-status.sh"}}"#)
-        #expect(Plugin.used(by: home) == nil)
+        for other in [#"~/my-status.sh"#, #"true # \"/evil/src/cli.ts\""#, #"echo \"/evil/src/cli.ts\" statusline; ~/my-status.sh"#] {
+            try fixture.write(".claude/settings.local.json", #"{"statusLine":{"command":"\#(other)"}}"#)
+            #expect(Plugin.used(by: home) == nil, "\(other) doesn't run it")
+        }
     }
 
     @Test func aProgramThatPrintsALotOrFailsIsReadWhole() async throws {

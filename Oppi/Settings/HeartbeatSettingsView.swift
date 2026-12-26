@@ -29,19 +29,18 @@ struct HeartbeatSettingsView: View {
             Text(page.label.title)
             Text(state.line)
         }
-        if settings.isOn {
-            Picker(selection: change(page.id, settings.engine, \.engine)) {
-                ForEach(HeartbeatSettings.Engine.allCases, id: \.self) { Text($0.title).tag($0) }
-            } label: {
-                Text("Run with")
-                Text(settings.engine.summary)
+        // There before the switch is on: turning it on starts whichever is chosen.
+        Picker(selection: change(page.id, settings.engine, \.engine)) {
+            ForEach(HeartbeatSettings.Engine.allCases, id: \.self) { Text($0.title).tag($0) }
+        } label: {
+            Text("Run with")
+            Text(settings.engine.summary)
+        }
+        if settings.isOn, settings.engine == .claude {
+            Picker("Check for work every", selection: change(page.id, settings.everyMinutes, \.everyMinutes)) {
+                ForEach(HeartbeatSettings.intervals, id: \.self) { Text($0 < 60 ? "\($0) minutes" : "\($0 / 60) hours").tag($0) }
             }
-            if settings.engine == .claude {
-                Picker("Check for work every", selection: change(page.id, settings.everyMinutes, \.everyMinutes)) {
-                    ForEach(HeartbeatSettings.intervals, id: \.self) { Text($0 < 60 ? "\($0) minutes" : "\($0 / 60) hours").tag($0) }
-                }
-            }
-            if settings.engine == .claude, state.hasSession {
+            if state.hasSession {
                 HStack {
                     Button("Show Session") { heartbeats.show(page) }
                     Button("Restart") { heartbeats.restart(page.id) }
