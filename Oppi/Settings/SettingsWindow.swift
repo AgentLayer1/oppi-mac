@@ -8,13 +8,13 @@ final class SettingsWindow {
     let window: NSWindow
     let tabs = NSTabViewController()
 
-    init(agents: Agents, heartbeats: Heartbeats) {
+    init(agents: Agents, heartbeats: Heartbeats, updates: Updates) {
         tabs.tabStyle = .toolbar
         tabs.addTabViewItem(Self.section("Agents", "person.2", AgentSettings(agents: agents)))
         tabs.addTabViewItem(Self.section("Heartbeat", "waveform.path.ecg", HeartbeatSettingsView(agents: agents, heartbeats: heartbeats)))
         tabs.addTabViewItem(Self.section("Notifications", "bell", NotificationSettings(agents: agents)))
         tabs.addTabViewItem(Self.section("Workstation", "macwindow", WorkstationSettings(agents: agents)))
-        tabs.addTabViewItem(Self.section("General", "gearshape", GeneralSettings(agents: agents)))
+        tabs.addTabViewItem(Self.section("General", "gearshape", GeneralSettings(agents: agents, updates: updates)))
         window = NSWindow(contentViewController: tabs)
         window.styleMask = [.titled, .closable]
         window.toolbarStyle = .preference
@@ -26,6 +26,12 @@ final class SettingsWindow {
     func show() {
         NSApp.activate()
         window.makeKeyAndOrderFront(nil)
+    }
+
+    /// General, which says how the check went.
+    func showUpdates() {
+        tabs.selectedTabViewItemIndex = tabs.tabViewItems.count - 1
+        show()
     }
 
     private static func section(_ title: String, _ symbol: String, _ content: some View) -> NSTabViewItem {

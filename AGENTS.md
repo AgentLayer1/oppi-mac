@@ -12,10 +12,11 @@ A menu bar app beside the agentlayer plugin. It shows each agent's sidebar in a 
 | `Oppi/Workstations/` | Rex and cmux, which only open sessions; the clipboard, for no workstation; the default apps, which open documents; and the checked shapes both take (`SessionLaunch`, `HomeFile`) |
 | `Oppi/Panel/` | The icon, the panel, one web view per agent |
 | `Oppi/Heartbeat/` | The rule that keeps each heartbeat up (`HeartbeatRule`), its hidden terminal session, and the loop over every agent |
+| `Oppi/Updates.swift` | New versions, through Sparkle: this is its user interface, so none of Sparkle's own windows show |
 | `Oppi/Settings/` | Agents, Heartbeat, Notifications, Workstation, General |
 | `Oppi/Screenshots.swift`, `Scripts/screenshots.sh` | The app photographing itself with made-up agents, in debug builds only |
-| `Scripts/release.sh`, `Scripts/dmg/` | The download: a signed, notarized disk image, and the window it opens on |
-| `Config/` | Signing. Your own team goes in `Local.xcconfig`, which git ignores |
+| `Scripts/release.sh`, `Scripts/dmg/` | The download: a signed, notarized disk image, the window it opens on, and the feed that updates every copy |
+| `Config/` | Signing, and where updates come from (`Info.plist`). Your own team goes in `Local.xcconfig`, which git ignores |
 
 ## Rules
 
@@ -29,21 +30,24 @@ A menu bar app beside the agentlayer plugin. It shows each agent's sidebar in a 
 - **What a session prints is not trusted** (`OutputGuard`): it can't write the clipboard, and a click opens only web links.
 - **The plugin decides what is worth a notification**, and how many a day. `Notice` only shows it: refused while the operator hasn't answered macOS, so the plugin shows the Mac's plain kind; silent once they said no, there or in Settings, never by another way.
 - **One copy per identity.** macOS opens whichever copy it likes when a notification is clicked, and the newest takes over, which restarts every heartbeat. So a debug build is `one.agentlayer.oppi.debug`, with preferences of its own, and `Scripts/install.sh` throws its release build away once it is in Applications.
+- **An update downloads on its own and installs only on a click, or when the operator quits.** Installing ends every heartbeat properly first, with no question asked. Sparkle takes a feed and a disk image only when both carry our key's signature. A debug build never updates.
 - **Click lines are forwarded unread.** The plugin's `parseLine` is the only grammar.
-- **Keep it thin:** one target, one test bundle, one dependency (SwiftTerm, pinned to the newest version whose build needs no plugin approved), no helper program. `Workstation` is the only protocol, because it comes in kinds.
+- **Keep it thin:** one target, one test bundle, two dependencies (SwiftTerm, pinned to the newest version whose build needs no plugin approved, and Sparkle), no helper program of our own. `Workstation` is the only protocol, because it comes in kinds.
 - **Tests cover what could run the wrong thing or lose data.** They use throwaway homes (`Fixture`), never a real one, and never a running cmux or Rex.
 - A change to what the app and the plugin say to each other goes in both. One that breaks an older side raises `Plugin.protocolVersion` and the plugin's `ping` together. That number is the check, never the plugin's version: 1.8.0 is the first that answers with one.
 
 ## Build
 
-Swift 6, macOS 26, Xcode 27.3, built and tested through the Xcode MCP server. Change a build setting with `xcrun xcodeproj`, or in `Config/Oppi.xcconfig` when it is about signing. The App Sandbox is off, since the app runs the operator's own tools, and the hardened runtime is on.
+Swift 6, macOS 26, Xcode 27.3, built and tested through the Xcode MCP server. Change a build setting with `xcrun xcodeproj`, or in `Config/Oppi.xcconfig` when it is about signing. The App Sandbox is off, since the app runs the operator's own tools, and the hardened runtime is on for a build signed with a team.
 
 After a change to the panel, the page or Settings, run `Scripts/screenshots.sh` and look at the pictures in `docs/images/` before committing them. They are the README's, the plugin's and the site's, so no real name or path may show.
 
 ## Release
 
-The site's download button and the README point at `releases/latest/download/Oppi.dmg`, so every release carries a file of exactly that name.
+The site's download button and the README point at `releases/latest/download/Oppi.dmg`, so every release carries a file of exactly that name. Every Oppi already installed reads `releases/latest/download/appcast.xml`, so that goes with it.
+
+The key that signs updates is in the maintainer's Keychain, account `oppi`, and its public half is `SUPublicEDKey` in `Config/Info.plist`. Losing it means installed copies can't update again, so keep an exported copy somewhere safe (Sparkle's `generate_keys --account oppi -x <file>`), never in this repository.
 
 1. Raise `MARKETING_VERSION` with `xcrun xcodeproj`, and commit.
-2. Run `Scripts/release.sh` in a terminal. It builds, signs with Developer ID, makes the disk image, has Apple notarize it, and prints the line that publishes it.
+2. Run `Scripts/release.sh` in a terminal. It builds, signs with Developer ID, makes the disk image, has Apple notarize it, writes the feed, and prints the line that publishes both. The build number is the commit count, so commit first.
 3. Open the image and drag Oppi across before publishing.

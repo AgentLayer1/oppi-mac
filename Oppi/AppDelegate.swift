@@ -7,6 +7,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var panel: PanelController?
     private var settings: SettingsWindow?
     private var heartbeats: Heartbeats?
+    private let updates = Updates()
     /// Set once quitting needs no question: agreed to, a newer copy taking over, or the Mac shutting down.
     private var mayQuit = false
 
@@ -23,11 +24,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         UNUserNotificationCenter.current().delegate = self
         let heartbeats = Heartbeats(agents: agents)
         self.heartbeats = heartbeats
-        let settings = SettingsWindow(agents: agents, heartbeats: heartbeats)
+        let settings = SettingsWindow(agents: agents, heartbeats: heartbeats, updates: updates)
         self.settings = settings
-        panel = PanelController(agents: agents, heartbeats: heartbeats, openSettings: settings.show)
+        panel = PanelController(agents: agents, heartbeats: heartbeats, updates: updates, openSettings: settings.show) { [updates] in
+            settings.showUpdates()
+            updates.check()
+        }
         agents.start()
         heartbeats.start()
+        updates.start()
         NSWorkspace.shared.notificationCenter.addObserver(self, selector: #selector(powerOff), name: NSWorkspace.willPowerOffNotification, object: nil)
         panel?.restore()
         if agents.configuration.homes.isEmpty {
@@ -39,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminate(_: NSApplication) -> NSApplication.TerminateReply {
         guard let heartbeats, !heartbeats.running.isEmpty else { return .terminateNow }
         let isReplaced = NSRunningApplication.runningApplications(withBundleIdentifier: Bundle.main.bundleIdentifier ?? "").count > 1
-        guard mayQuit || isReplaced || agreesToStop(heartbeats.running) else { return .terminateCancel }
+        guard mayQuit || isReplaced || updates.state == .installing || agreesToStop(heartbeats.running) else { return .terminateCancel }
         Task {
             await heartbeats.endAll()
             NSApp.reply(toApplicationShouldTerminate: true)

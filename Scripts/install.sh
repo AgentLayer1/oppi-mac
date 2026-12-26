@@ -14,7 +14,8 @@ build=$(mktemp -d "${temp%/}/oppi-install-XXXXXX")
 trap 'rm -rf "$build"' EXIT
 
 xcodebuild -project "$repo/Oppi.xcodeproj" -scheme Oppi -configuration Release \
-  -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$build" -quiet build
+  -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$build" \
+  CURRENT_PROJECT_VERSION="$(git -C "$repo" rev-list --count HEAD)" -quiet build
 rm -rf "$app"
 ditto "$build/Build/Products/Release/Oppi.app" "$app"
 open -n "$app"

@@ -170,6 +170,7 @@ private struct AccessLabel: View {
 
 struct GeneralSettings: View {
     let agents: Agents
+    let updates: Updates
     @State private var login = SMAppService.mainApp.status
     @State private var isChoosing = false
     @State private var problem: String?
@@ -185,6 +186,7 @@ struct GeneralSettings: View {
             } footer: {
                 if login == .requiresApproval { Text("Allow Oppi in System Settings, under Login Items.") }
             }
+            UpdateSettings(updates: updates)
             Section {
                 LabeledContent("Plugin") {
                     Text(agents.configuration.pluginFolder?.tilde ?? "Not chosen yet")

@@ -2,5 +2,9 @@
 //
 //   DEVELOPMENT_TEAM = <your team id>
 //   CODE_SIGN_IDENTITY = Apple Development
+//   ENABLE_HARDENED_RUNTIME = YES
+//
+// The hardened runtime only loads frameworks signed by the app's own team, and a build with no team has none.
 CODE_SIGN_IDENTITY = -
+ENABLE_HARDENED_RUNTIME = NO
 #include? "Local.xcconfig"

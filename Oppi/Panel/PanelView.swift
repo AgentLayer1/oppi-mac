@@ -8,8 +8,10 @@ struct PanelView: View {
     private static let buttonsWidth: CGFloat = 78
 
     let agents: Agents
+    let updates: Updates
     @Bindable var pin: Pin
     let openSettings: () -> Void
+    let checkForUpdates: () -> Void
 
     var body: some View {
         // The page runs to the top and keeps clear of the header itself, so the two share one background.
@@ -39,8 +41,10 @@ struct PanelView: View {
                 }
             }
             Spacer(minLength: 0)
+            UpdateButton(updates: updates)
             Menu("Oppi", systemImage: "gearshape") {
                 Button("Settings…", action: openSettings).keyboardShortcut(",")
+                Button("Check for Updates…", action: checkForUpdates)
                 Divider()
                 Button("Quit Oppi") { NSApp.terminate(nil) }.keyboardShortcut("q")
             }

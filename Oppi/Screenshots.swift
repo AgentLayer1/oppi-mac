@@ -59,8 +59,10 @@
 
             let agents = Agents(defaults: defaults)
             let heartbeats = Heartbeats(agents: agents, states: Dictionary(uniqueKeysWithValues: homes.prefix(2).map { ($0.id, .working) }))
-            let settings = SettingsWindow(agents: agents, heartbeats: heartbeats)
-            let panel = PanelController(agents: agents, heartbeats: heartbeats, defaults: defaults, openSettings: settings.show)
+            let updates = Updates()
+            updates.isAutomatic = true
+            let settings = SettingsWindow(agents: agents, heartbeats: heartbeats, updates: updates)
+            let panel = PanelController(agents: agents, heartbeats: heartbeats, updates: updates, defaults: defaults, openSettings: settings.show) {}
             try FileManager.default.createDirectory(at: pictures, withIntermediateDirectories: true)
 
             // The icon takes a moment to get its place in the menu bar, which the panel hangs from.
@@ -76,6 +78,10 @@
             for (_, suffix) in Self.looks {
                 try write(Self.floating(Self.overview.compactMap { taken[$0 + suffix] }), as: "overview" + suffix)
             }
+            updates.found("1.1", isWaiting: true) { _ in }
+            try await open(["work", "inbox"], press: "", in: agents)
+            try await save(panel.window, as: "update")
+            updates.showUpdateNotFoundWithError(Refusal("None.")) {}
             settings.window.ignoresMouseEvents = true
             // An app with no Dock icon isn't brought to the front on its own word, and its window then looks inactive.
             NSApp.setActivationPolicy(.regular)

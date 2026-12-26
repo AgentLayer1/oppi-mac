@@ -24,16 +24,23 @@ final class PanelController: NSObject, NSWindowDelegate {
     private let defaults: UserDefaults
     private let pin: Pin
     private let heartbeats: Heartbeats
+    private let updates: Updates
     private let openSettings: () -> Void
+    private let checkForUpdates: () -> Void
     private var closedAt = Date.distantPast
     var window: NSWindow { panel }
 
-    init(agents: Agents, heartbeats: Heartbeats, defaults: UserDefaults = .standard, openSettings: @escaping () -> Void) {
+    init(
+        agents: Agents, heartbeats: Heartbeats, updates: Updates, defaults: UserDefaults = .standard,
+        openSettings: @escaping () -> Void, checkForUpdates: @escaping () -> Void
+    ) {
         self.agents = agents
         self.defaults = defaults
         pin = Pin(defaults: defaults)
         self.heartbeats = heartbeats
+        self.updates = updates
         self.openSettings = openSettings
+        self.checkForUpdates = checkForUpdates
         super.init()
         item.button?.image = .oppi
         item.button?.imagePosition = .imageLeading
@@ -49,7 +56,7 @@ final class PanelController: NSObject, NSWindowDelegate {
         panel.contentMaxSize = NSSize(width: Self.width, height: .greatestFiniteMagnitude)
         panel.delegate = self
         // Inside a plain view: as the window's own content view, a hosting view takes over its size and shrinks it to fit.
-        let content = NSHostingView(rootView: PanelView(agents: agents, pin: pin, openSettings: openSettings))
+        let content = NSHostingView(rootView: PanelView(agents: agents, updates: updates, pin: pin, openSettings: openSettings, checkForUpdates: checkForUpdates))
         content.sizingOptions = []
         content.autoresizingMask = [.width, .height]
         let container = NSView(frame: NSRect(x: 0, y: 0, width: Self.width, height: Self.minimumHeight))
@@ -89,6 +96,11 @@ final class PanelController: NSObject, NSWindowDelegate {
     private func showMenu() {
         let menu = NSMenu()
         menu.addItem(withTitle: "Settings…", action: #selector(settings), keyEquivalent: ",").target = self
+        if case let .ready(version) = updates.state {
+            menu.addItem(withTitle: "Update to Oppi \(version)", action: #selector(update), keyEquivalent: "").target = self
+        } else {
+            menu.addItem(withTitle: "Check for Updates…", action: #selector(check), keyEquivalent: "").target = self
+        }
         menu.addItem(.separator())
         menu.addItem(withTitle: "Quit Oppi", action: #selector(NSApplication.terminate), keyEquivalent: "q")
         item.menu = menu
@@ -98,6 +110,14 @@ final class PanelController: NSObject, NSWindowDelegate {
 
     @objc private func settings() {
         openSettings()
+    }
+
+    @objc private func check() {
+        checkForUpdates()
+    }
+
+    @objc private func update() {
+        updates.install()
     }
 
     private func place() {
@@ -143,12 +163,13 @@ final class PanelController: NSObject, NSWindowDelegate {
     }
 
     private func countWaiting() {
-        let (waiting, needsLook) = withObservationTracking { (agents.waiting, heartbeats.needsLook) } onChange: { [weak self] in
+        let (waiting, needsLook, state) = withObservationTracking { (agents.waiting, heartbeats.needsLook, updates.state) } onChange: { [weak self] in
             Task { @MainActor in self?.countWaiting() }
         }
-        item.button?.title = (waiting > 0 ? " \(waiting)" : "") + (needsLook ? " ⚠︎" : "")
-        item.button?.toolTip = needsLook ? "A heartbeat stopped. See Settings, Heartbeat." : nil
-        item.button?.setAccessibilityLabel("Oppi" + (waiting > 0 ? ", \(waiting) waiting" : "") + (needsLook ? ", a heartbeat stopped" : ""))
+        let update: String? = if case let .ready(version) = state { "Oppi \(version) is ready to install." } else { nil }
+        item.button?.title = (waiting > 0 ? " \(waiting)" : "") + (needsLook ? " ⚠︎" : "") + (update == nil ? "" : " ↑")
+        item.button?.toolTip = needsLook ? "A heartbeat stopped. See Settings, Heartbeat." : update
+        item.button?.setAccessibilityLabel("Oppi" + (waiting > 0 ? ", \(waiting) waiting" : "") + (needsLook ? ", a heartbeat stopped" : "") + (update == nil ? "" : ", an update is ready"))
     }
 
     func windowDidResignKey(_: Notification) {
