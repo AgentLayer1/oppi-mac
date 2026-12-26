@@ -104,9 +104,13 @@ struct Plugin: Sendable {
         return settings?.statusLine.command.firstMatch(of: #/"(/[^"]+)/src/cli\.ts"/#).map { URL(filePath: String($0.1)) }
     }
 
+    /// Has the operator's shell run a line and end. With job control on (`+m` turns it off), an app started from a
+    /// terminal would have its shell suspended for reaching for that terminal.
+    static func askShell(_ line: String) -> [String] { ["+m", "-ilc", line] }
+
     /// Where Bun is, as the operator's own shell finds it: an app opened from Finder has no PATH of theirs.
     static func findBun() async throws -> String {
-        let result = try await Subprocess.run("/bin/zsh", ["-ilc", "command -v bun"])
+        let result = try await Subprocess.run("/bin/zsh", askShell("command -v bun"))
         guard let path = result.output.split(separator: "\n").last(where: { $0.hasPrefix("/") }) else {
             throw Refusal("Bun isn't installed, or your shell can't find it.")
         }

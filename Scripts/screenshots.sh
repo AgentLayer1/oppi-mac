@@ -8,13 +8,17 @@
 set -euo pipefail
 
 repo=${0:A:h:h}
-plugin=${${AGENTLAYER_PLUGIN:-$repo/../agentlayer-agent}:A}
-pictures=${${1:-$repo/docs/images}:A}
-stage=$(mktemp -d)
+plugin=${AGENTLAYER_PLUGIN:-"$repo/../agentlayer-agent"}
+plugin=${plugin:A}
+pictures=${1:-"$repo/docs/images"}
+pictures=${pictures:A}
+temp=${TMPDIR:-/tmp}
+stage=$(mktemp -d "${temp%/}/oppi-screenshots-XXXXXX")
 trap 'rm -r "$stage"' EXIT
 
 bun "$plugin/skills/dashboard/scripts/demo-home.ts" --agents "$stage/Documents/Agents" > /dev/null
-xcodebuild -project "$repo/Oppi.xcodeproj" -scheme Oppi -configuration Debug -derivedDataPath "$repo/build" -quiet build
+xcodebuild -project "$repo/Oppi.xcodeproj" -scheme Oppi -configuration Debug \
+  -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$repo/build" -quiet build
 # In a made-up home folder, so Settings shows ~/Documents/Agents/Oppi and none of your own paths.
 mkdir "$stage/Developer"
 ln -s "$plugin" "$stage/Developer/agentlayer-agent"

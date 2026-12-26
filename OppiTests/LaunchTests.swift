@@ -65,6 +65,15 @@ struct CommandTests {
 }
 
 struct PluginTests {
+    @Test func theShellAnswersWhenTheAppWasStartedFromATerminal() async throws {
+        let answer = try Fixture().root.appending(path: "answer").path
+        let words = (["/bin/zsh"] + Plugin.askShell("print found")).map(SessionLaunch.quoted).joined(separator: " ")
+        // A job of its own behind a real terminal, as the app's shell is when the app was started there.
+        let terminal = "export ZDOTDIR=/var/empty; \(words) < /dev/null > \(SessionLaunch.quoted(answer)) 2>&1 & sleep 2; kill -9 %1 2>/dev/null"
+        _ = try await Subprocess.run("/usr/bin/script", ["-q", "/dev/null", "/bin/zsh", "-fimc", terminal], timeout: .seconds(10))
+        #expect(try String(contentsOfFile: answer, encoding: .utf8) == "found\n")
+    }
+
     @Test func nothingInAHomeDecidesWhatRuns() throws {
         let fixture = try Fixture()
         let plugin = Plugin(folder: URL(filePath: "/plugin"), bun: "/opt/bun/bin/bun")
