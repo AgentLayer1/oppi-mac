@@ -1,63 +1,73 @@
 <div align="center">
 
-<img src="docs/images/icon.png" alt="Oppi's icon, a purple octopus in glasses with a tool in every arm" width="148" />
+<img src="docs/images/icon.png" alt="Oppi's icon, a purple octopus in glasses with a tool in every arm" width="140" />
 
 # Oppi for Mac
 
-**Your agents, one click away in the menu bar.**
+### Your AI agents, one click away in the menu bar.
+
+See what they did, what they need from you, and what comes next.
 
 <p>
   <a href="https://agentlayer.one/docs/workstation/mac-app"><img src="https://img.shields.io/badge/Docs-agentlayer.one-7740EF.svg" alt="Documentation"/></a>&nbsp;
-  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License"/></a>&nbsp;
+  <a href="./LICENSE"><img src="https://img.shields.io/badge/License-Apache_2.0-blue.svg" alt="License: Apache 2.0"/></a>&nbsp;
   <img src="https://img.shields.io/badge/macOS-26%2B-success.svg" alt="macOS 26 or later"/>&nbsp;
   <img src="https://img.shields.io/badge/Swift-6-F05138.svg" alt="Swift 6"/>
 </p>
 
+**[Get started](#get-started)** · **[Read the docs](https://agentlayer.one/docs/workstation/mac-app)** · **[Meet Oppi](https://agentlayer.one/oppi)**
+
+<br />
+
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/panel.png" />
-  <img src="docs/images/panel-light.png" alt="The Oppi panel with three agents along the top, Oppi, Nova and Scout, and Oppi's tasks, inbox and recent files below" width="440" />
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/overview.png" />
+  <img src="docs/images/overview-light.png" alt="The Oppi panel three times, on an agent's jobs, on its tasks and inbox, and on its reports, with three agents along the top: Oppi, Nova and Scout" width="900" />
 </picture>
 
 </div>
 
-[AgentLayer](https://github.com/AgentLayer1/agentlayer-agent) gives your AI agent a memory and a list of jobs. Oppi is the optional Mac app beside it: it shows what each agent has for you, keeps their jobs running, and opens the work where you like to work.
+## What is this?
+
+[AgentLayer](https://github.com/AgentLayer1/agentlayer-agent) turns Claude Code, Codex or Antigravity into an agent that remembers your work and looks after [jobs of its own](https://agentlayer.one/docs/use/responsibilities), such as a morning brief or keeping your tasks moving. Everything it knows is a folder of plain files on your computer.
+
+Oppi is the Mac app for it. It sits in your menu bar, shows what each agent has for you, and keeps their jobs running. It's optional: your agents work without it.
 
 ## What it does
 
-- **Every agent in one panel.** Inbox, tasks, projects, goals, reports and recent files, a tab per agent. The number beside the octopus is how many things wait for you.
-- **Runs the heartbeat.** Turn it on for an agent and Oppi keeps its scheduled jobs going in the background, on the Claude subscription you're already signed in with. Show the session any time to see what it's doing.
-- **Opens work where you work.** Press Start and the session opens in [cmux](https://cmux.com) or Rex, or copy the command for any other terminal. Documents open in your default apps, folders in Finder.
-- **Stays out of the way.** Click the octopus, do the thing, click away. Or pin the panel and keep it beside your work.
-
-<div align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/jobs.png" />
-  <img src="docs/images/jobs-light.png" alt="The jobs an agent keeps, such as keeping tasks moving, each one on, on trial or available" width="320" />
-</picture>
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/images/reports.png" />
-  <img src="docs/images/reports-light.png" alt="An agent's inbox with proposals and a note, and its latest reports" width="320" />
-</picture>
-</div>
+| | |
+|---|---|
+| 📥 **One inbox** | What your agents [propose](https://agentlayer.one/docs/use/proposals) and what they [noticed](https://agentlayer.one/docs/use/notes). Start it, put it off, or dismiss it. The number beside the octopus is how many things wait for you |
+| 🗂️ **Every agent, one panel** | Tasks, projects, goals, reports and recent files, with a tab for each agent |
+| 💓 **Jobs that keep running** | Switch on an agent's [heartbeat](https://agentlayer.one/docs/use/heartbeat) and Oppi runs it out of sight, in Claude Code, on the plan you already have |
+| 🚀 **Work opens where you work** | Press Start and a session opens in [cmux](https://cmux.com) or Rex, already briefed. Any other terminal: Oppi copies the command |
+| 📌 **Out of the way** | Click the octopus, do the thing, click away. Or pin the panel beside your work |
 
 ## Get started
 
-You need macOS 26, [Xcode 27.3](https://developer.apple.com/xcode/) or later to build it, and an [AgentLayer agent](https://agentlayer.one/docs/getting-started/quickstart) already set up, on version 1.8.0 or later of the plugin. Oppi uses `zsh` to start things, so `bun` and `claude` must work in a `zsh` terminal.
+You need:
+
+- a Mac on macOS 26 or later, with [Xcode 27.3](https://developer.apple.com/xcode/) or later to build the app
+- [an AgentLayer agent](https://agentlayer.one/docs/getting-started/quickstart), on version 1.8.0 or later of the plugin
+- `bun` and `claude` working in a `zsh` terminal, which the agent's setup takes care of
+
+Get the code:
 
 ```bash
 git clone https://github.com/AgentLayer1/oppi-mac.git
 ```
 
-1. Open `Oppi.xcodeproj` and press Run. The octopus appears in your menu bar.
-2. Settings opens by itself. Press **Add an Agent…** and choose your agent's folder. Oppi finds the plugin from there.
-3. In **Workstation**, choose where sessions open.
-4. In **Heartbeat**, turn on the agents whose jobs Oppi should run.
+Then:
 
-It signs to run on your own Mac as it is. To sign with your team, see [Config/Oppi.xcconfig](Config/Oppi.xcconfig).
+1. **Run it.** Open `Oppi.xcodeproj` and press Run. The octopus appears in your menu bar, and Settings opens.
+2. **Add your agent.** Press **Add an Agent…** and choose its folder, such as `~/Documents/Agents/Oppi`.
+3. **Choose your terminal** in **Workstation**.
+4. **Turn on the heartbeat** in **Heartbeat**, for each agent whose jobs should run.
+
+The [docs](https://agentlayer.one/docs/workstation/mac-app) walk through each part of the panel. To sign the app with your own team, see [Config/Oppi.xcconfig](Config/Oppi.xcconfig).
 
 ## The heartbeat
 
-An agent's scheduled jobs need something awake to run them. Oppi opens an ordinary Claude session for each agent, out of sight, and keeps it there.
+An agent's jobs need something awake to run them. Oppi opens an ordinary Claude Code session for each agent, out of sight, and looks after it.
 
 <div align="center">
 <picture>
@@ -66,9 +76,9 @@ An agent's scheduled jobs need something awake to run them. Oppi opens an ordina
 </picture>
 </div>
 
-- **It's your subscription.** The session signs in the way your own sessions do. An API key left in your shell profile is dropped first, so it can't bill you by the token.
-- **Only one at a time.** If you already run `/heartbeat` in a terminal, Oppi leaves it alone and says which session has it.
-- **It looks after itself.** A session that ends is started again. One that stops responding, or can't start, is marked on the icon, and Settings says why.
+- **It uses your plan.** The session signs in the way your own do, or on the agent's [own account](https://agentlayer.one/docs/run/billing). An API key left in your shell profile is dropped first, so it can't bill you by the token.
+- **One per agent.** If you already run `/heartbeat` in a terminal, Oppi leaves it alone and says which session has it.
+- **It looks after itself.** A session that ends is started again. One that can't start or stops responding is marked on the icon, and Settings says why.
 - **Quitting turns it off.** Oppi asks first, then ends each session properly.
 
 ## How it fits together
@@ -82,13 +92,24 @@ flowchart LR
   app --> terminal[cmux, Rex or clipboard]
 ```
 
-**The plugin decides, the app shows and opens.** Oppi has no rules of its own about tasks, jobs or messages, so everything works without it and nothing is stored twice.
+**The plugin decides, the app shows and opens.** Oppi has no rules of its own about tasks, jobs or messages, so nothing is stored twice.
 
-An agent can write anything in its own folder, and the app is built around that. Nothing in the folder ever runs as code here: the page comes from the plugin, the agent's data goes in only as values, the page has no network access, and of the files only documents in the agent's folder open, in your default apps. A web link or an HTML report you click opens in your browser, where a report's own scripts run as any page's do.
+### Safe by design
+
+An agent can write anything in its own folder, so nothing in there ever runs as code in Oppi:
+
+- The page comes from the plugin, and the agent's data goes into it only as values.
+- The page has no network access.
+- Of the files, only documents inside the agent's folder open. A web link or an HTML report you click opens in your browser, where a report's own scripts run as any page's do.
+- Oppi sends nothing anywhere. Your agents' own sessions talk to Claude, as they do in a terminal.
+
+[What it can reach](https://agentlayer.one/docs/workstation/mac-app#what-it-can-reach) has the details.
 
 ## Contributing
 
-[AGENTS.md](AGENTS.md) is the guide to the code, for people and agents alike. The screenshots above are the app photographing itself with made-up agents:
+Issues and pull requests are welcome. [AGENTS.md](AGENTS.md) is the guide to the code, for people and agents alike.
+
+The pictures above are the app photographing itself with made-up agents. To take them again:
 
 ```bash
 Scripts/screenshots.sh
@@ -96,4 +117,4 @@ Scripts/screenshots.sh
 
 ## License
 
-[Apache 2.0](LICENSE). The terminal behind the heartbeat is [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm), under the MIT License.
+[Apache 2.0](LICENSE), from the makers of [AgentLayer](https://agentlayer.one). The heartbeat's terminal is [SwiftTerm](https://github.com/migueldeicaza/SwiftTerm), under the MIT License.

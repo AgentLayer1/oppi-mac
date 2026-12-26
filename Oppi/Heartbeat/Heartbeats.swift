@@ -52,7 +52,10 @@ final class Heartbeats {
                 isDue = false
                 await look()
                 guard !isDue else { continue }
-                let rest = Task { try await Task.sleep(for: .seconds(30), tolerance: .seconds(10)) }
+                // Settings says "Starting" until the next look, so that one comes soon.
+                let isChanging = states.values.contains { [.starting, .restarting].contains($0) }
+                let wait: Duration = isChanging ? .seconds(3) : .seconds(30)
+                let rest = Task { try await Task.sleep(for: wait, tolerance: wait / 3) }
                 resting = rest
                 _ = await rest.result
             }
