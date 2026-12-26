@@ -305,3 +305,21 @@ final class CalendarsTests {
         #expect(read.homes.first?.calendars == nil && read.homes.first?.heartbeat?.isOn == true)
     }
 }
+
+struct CalendarPromiseTests {
+    /// macOS has no read-only permission, so this is what stands between a change to the code and the operator's events.
+    @Test func onlyOneFileTouchesTheCalendarAndItOnlyReads() throws {
+        let sources = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Oppi")
+        let files = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }
+            .filter { $0.pathExtension == "swift" }
+        #expect(files.count > 20, "the sources were found")
+        let touching = try files.filter { try String(contentsOf: $0, encoding: .utf8).contains(/\bEventKit(UI)?\b|\bEK[A-Z]\w+/) }
+        #expect(touching.map(\.lastPathComponent) == ["CalendarReader.swift"])
+
+        let reader = try String(contentsOf: #require(touching.first), encoding: .utf8)
+        #expect(reader.firstMatch(of: /\.(save|remove|commit)\w*\(|\bEK(Event|Calendar|Reminder)\(/) == nil, "it must never change the calendar")
+        // What an event can hold that an agent is never told.
+        #expect(reader.firstMatch(of: /\.(location|structuredLocation|notes|hasNotes|url|name)\b/) == nil)
+    }
+}

@@ -12,8 +12,9 @@ A menu bar app beside the agentlayer plugin. It shows each agent's sidebar in a 
 | `Oppi/Workstations/` | Rex and cmux, which only open sessions; the clipboard, for no workstation; the default apps, which open documents; and the checked shapes both take (`SessionLaunch`, `HomeFile`) |
 | `Oppi/Panel/` | The icon, the panel, one web view per agent |
 | `Oppi/Heartbeat/` | The rule that keeps each heartbeat up (`HeartbeatRule`), its hidden terminal session, the ticks with no AI (`HeartbeatChecks`), and the loop over every agent |
+| `Oppi/Calendar/` | What an agent may be told about the calendar (`CalendarFile`), the one file that reads it (`CalendarReader`), and when each agent's file is written or taken away (`Calendars`) |
 | `Oppi/Updates.swift` | New versions, through Sparkle: this is its user interface, so none of Sparkle's own windows show |
-| `Oppi/Settings/` | Agents, Heartbeat, Notifications, Workstation, General |
+| `Oppi/Settings/` | Agents, Heartbeat, Calendar, Notifications, Workstation, General |
 | `Oppi/Screenshots.swift`, `Scripts/screenshots.sh` | The app photographing itself with made-up agents, in debug builds only |
 | `Scripts/release.sh`, `Scripts/dmg/` | The download: a signed, notarized disk image, the window it opens on, and the feed that updates every copy |
 | `Config/` | Signing, and where updates come from (`Info.plist`). Your own team goes in `Local.xcconfig`, which git ignores |
@@ -29,6 +30,8 @@ A menu bar app beside the agentlayer plugin. It shows each agent's sidebar in a 
 - **The plugin's lock says who runs a heartbeat.** The app reads `runner.json` and the last tick and never writes either. It starts a session only when nobody holds the lock, and quitting sends `/heartbeat off` and waits for the lock to go. After a sleep every lock looks dead until its next beat, so a stale one is only taken over once the Mac has been awake for longer than a beat.
 - **What a session prints is not trusted** (`OutputGuard`): it can't write the clipboard, and a click opens only web links.
 - **The plugin decides what is worth a notification**, and how many a day. `Notice` only shows it: refused while the operator hasn't answered macOS, so the plugin shows the Mac's plain kind; silent once they said no, there or in Settings, never by another way.
+- **The calendar is only ever read.** macOS has no read-only permission, so our code is what keeps that promise: `CalendarReader` is the only file that may import EventKit, it never saves or removes, and a test fails if either changes. It asks only when the operator presses Allow.
+- **An agent sees only the calendars ticked for it**, and that choice lives in the app's preferences, never in a home. `CalendarFile` is the whole of what leaves the app: titles, times and calendar names. An invitation nobody answered is counted and its title goes nowhere, a log included. When in doubt, show less.
 - **One copy per identity.** macOS opens whichever copy it likes when a notification is clicked, and the newest takes over, which restarts every heartbeat. So a debug build is `one.agentlayer.oppi.debug`, with preferences of its own, and `Scripts/install.sh` throws its release build away once it is in Applications.
 - **An update downloads on its own and installs only on a click, or when the operator quits.** Installing ends every heartbeat properly first, with no question asked. Sparkle takes a feed and a disk image only when both carry our key's signature. A debug build never updates.
 - **Click lines are forwarded unread.** The plugin's `parseLine` is the only grammar.

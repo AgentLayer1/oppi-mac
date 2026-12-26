@@ -40,6 +40,7 @@ Oppi is the Mac app for it. It sits in your menu bar, shows what each agent has 
 | 🗂️ **Every agent, one panel** | Tasks, projects, goals, reports and recent files, with a tab for each agent |
 | 💓 **Jobs that keep running** | Switch on an agent's [heartbeat](https://agentlayer.one/docs/use/heartbeat) and Oppi runs it out of sight: in Claude Code, on the plan you already have, or with no AI at all |
 | 🔔 **A tap on the shoulder** | A notification when a job has something for you, at most ten a day for each agent, plus its notes. Click it and the panel opens on that agent. Or turn them off |
+| 📅 **Your week, if you share it** | Tick the calendars each agent may see, and it plans around your day. It gets titles, times and calendar names, never places, notes or guests. Nothing is shared until you tick it |
 | 🚀 **Work opens where you work** | Press Start and a session opens in [Rex](https://superlogical.com/rex) or [cmux](https://cmux.com), already briefed. Any other terminal: Oppi copies the command |
 | ✨ **Always current** | A new version downloads quietly, and a button by the gear installs it when you're ready |
 | 📌 **Out of the way** | Click the octopus, do the thing, click away. Or pin the panel beside your work |
@@ -100,6 +101,7 @@ An agent can write anything in its own folder, so nothing in there ever runs as 
 - The page has no network access.
 - Of the files, only documents inside the agent's folder open. A web link or an HTML report you click opens in your browser, where a report's own scripts run as any page's do.
 - Once a day Oppi asks GitHub whether there's a newer version, which you can switch off. It sends nothing else anywhere. Your agents' own sessions talk to Claude, as they do in a terminal.
+- Oppi only reads your calendar, and only once you allow it. Each agent's folder gets the calendars you ticked for that agent, and unticking one takes its events away. What an agent has already read may still be in its reports and session notes.
 - An update is only installed when it carries our signature.
 
 [What it can reach](https://agentlayer.one/docs/workstation/mac-app#what-it-can-reach) has the details.
