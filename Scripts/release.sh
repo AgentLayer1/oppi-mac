@@ -43,9 +43,9 @@ mkdir "$build/feed"
 cp "$image" "$build/feed"
 "$build/derived/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast" --account oppi --maximum-deltas 0 \
   --download-url-prefix "https://github.com/AgentLayer1/oppi-mac/releases/download/v$version/" -o "$feed" "$build/feed"
-# Only there when the Keychain's key is the one in Info.plist. With another, every Oppi out there would refuse the update.
+# Only there when the Keychain's key is the one in Info.plist. With another, no copy would install the update.
 grep -q 'sparkle:edSignature=' "$feed"
 
 echo "Oppi $version is ready: $image"
-echo "Open it and drag Oppi across once. Then push, and publish it, which the download button points at:"
-echo "  ( cd ${(q)repo} && gh release create v$version dist/Oppi.dmg dist/appcast.xml --target $commit --title 'Oppi $version' --generate-notes )"
+echo "Open it and drag Oppi across once. Then tag this commit and publish it, which the download button points at:"
+echo "  ( cd ${(q)repo} && git tag v$version $commit && git push --atomic origin main v$version && gh release create v$version dist/Oppi.dmg dist/appcast.xml --verify-tag --title 'Oppi $version' --generate-notes )"

@@ -49,7 +49,7 @@ After a change to the panel, the page or Settings, run `Scripts/screenshots.sh` 
 
 The site's download button and the README point at `releases/latest/download/Oppi.dmg`, so every release carries a file of exactly that name. Every Oppi already installed reads `releases/latest/download/appcast.xml`, so that goes with it.
 
-The key that signs updates is in the maintainer's Keychain, account `oppi`, and its public half is `SUPublicEDKey` in `Config/Info.plist`. Losing it means installed copies can't update again, so keep an exported copy somewhere safe (Sparkle's `generate_keys --account oppi -x <file>`), never in this repository.
+The key that signs updates is in the maintainer's Keychain, account `oppi`, and its public half is `SUPublicEDKey` in `Config/Info.plist`. With another key, installed copies refuse every update for 20 days, and then take one only by hand, so keep an exported copy somewhere safe (Sparkle's `generate_keys --account oppi -x <file>`), never in this repository.
 
 1. Raise `MARKETING_VERSION` with `xcrun xcodeproj`, and commit.
 2. Run `Scripts/release.sh` in a terminal. It builds, signs with Developer ID, makes the disk image, has Apple notarize it, writes the feed, and prints the line that publishes both. The build number is the commit count, so commit first.
