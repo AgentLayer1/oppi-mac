@@ -42,7 +42,7 @@ struct CalendarSettingsView: View {
         let accounts = Dictionary(grouping: calendars.all, by: \.account).sorted { $0.key.localizedStandardCompare($1.key) == .orderedAscending }
 
         ForEach(missing) { choice in
-            LabeledContent("\(choice.title) (\(choice.account)) can't be found. Choose it again.") {
+            LabeledContent("\(choice.title) (\(choice.account)) can't be found. Choose it again, or remove it. Until then nothing is shared.") {
                 Button("Remove") { agents.show(choice, false, to: page.id) }
             }
         }

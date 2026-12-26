@@ -120,35 +120,43 @@ struct CalendarFile: Encodable, Equatable {
 extension CalendarFile {
     /// A new file only the operator can read, moved over the old one. A move replaces a link planted there and never follows it.
     func write(to home: AgentHome) throws {
-        let folder = try Self.folder(of: home)
         let data = try JSONEncoder().encode(self)
-        let draft = "\(folder)/.calendar-\(UUID().uuidString)"
-        let descriptor = open(draft, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
-        guard descriptor >= 0 else { throw Self.failure(home) }
-        do {
-            let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
-            try handle.write(contentsOf: data)
-            try handle.close()
-            guard rename(draft, "\(folder)/\(home.calendarFile.lastPathComponent)") == 0 else { throw Self.failure(home) }
-        } catch {
-            unlink(draft)
-            throw error
+        try Self.inFolder(of: home) { folder, name in
+            let draft = ".calendar-\(UUID().uuidString)"
+            let descriptor = openat(folder, draft, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+            guard descriptor >= 0 else { throw Self.failure(home) }
+            do {
+                let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+                try handle.write(contentsOf: data)
+                try handle.close()
+                guard renameat(folder, draft, folder, name) == 0 else { throw Self.failure(home) }
+            } catch {
+                unlinkat(folder, draft, 0)
+                throw error
+            }
         }
     }
 
     /// Takes away the file itself, or a link planted in its place, and never what the link leads to.
     static func remove(from home: AgentHome) throws {
         guard (try? FileManager.default.attributesOfItem(atPath: home.calendarFile.path)) != nil else { return }
-        let file = try "\(folder(of: home))/\(home.calendarFile.lastPathComponent)"
-        guard unlink(file) == 0 || errno == ENOENT else { throw failure(home) }
+        try inFolder(of: home) { folder, name in
+            guard unlinkat(folder, name, 0) == 0 || errno == ENOENT else { throw failure(home) }
+        }
     }
 
-    /// Where the file goes, every link followed. An agent can link its folder to somewhere else.
-    private static func folder(of home: AgentHome) throws -> String {
-        guard let root = RealPath(home.folder.path), let folder = RealPath(home.calendarFile.deletingLastPathComponent().path), folder.isInside(root) else {
-            throw Refusal("\(home.folder.lastPathComponent) has no folder of its own for the calendar.")
-        }
-        return folder.path
+    /// Hands over the folder the file goes in, held open, and the file's name. An agent can link its folder to somewhere
+    /// else at any moment, so where it really is gets checked once it is open, and only that one is used.
+    private static func inFolder(of home: AgentHome, _ work: (_ folder: Int32, _ name: String) throws -> Void) throws {
+        let refusal = Refusal("\(home.folder.lastPathComponent) has no folder of its own for the calendar.")
+        let folder = open(home.calendarFile.deletingLastPathComponent().path, O_RDONLY | O_DIRECTORY)
+        guard folder >= 0 else { throw refusal }
+        defer { close(folder) }
+        var place = [CChar](repeating: 0, count: Int(MAXPATHLEN))
+        guard fcntl(folder, F_GETPATH, &place) == 0, let root = RealPath(home.folder.path),
+              let real = place.withUnsafeBufferPointer({ $0.baseAddress.flatMap { RealPath(String(cString: $0)) } }), real.isInside(root)
+        else { throw refusal }
+        try work(folder, home.calendarFile.lastPathComponent)
     }
 
     private static func failure(_ home: AgentHome) -> Refusal {

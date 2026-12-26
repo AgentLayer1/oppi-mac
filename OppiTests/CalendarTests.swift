@@ -132,6 +132,7 @@ final class CalendarsTests {
         var access = CalendarAccess.allowed
         var calendars = [family, work]
         var reads = 0
+        var asks = 0
         /// Runs in the middle of a read.
         var during: (@MainActor () async throws -> Void)?
     }
@@ -155,7 +156,7 @@ final class CalendarsTests {
     }
 
     private static func source(_ mac: Mac) -> CalendarSource {
-        CalendarSource(access: { mac.access }, ask: {}, read: { @MainActor _, ids in
+        CalendarSource(access: { mac.access }, ask: { mac.asks += 1 }, read: { @MainActor _, ids in
             mac.reads += 1
             let found = mac.calendars
             try await mac.during?()
@@ -196,6 +197,48 @@ final class CalendarsTests {
         tick(Self.work, false)
         await calendars.refresh()
         #expect(file == nil)
+    }
+
+    @Test func untickingOneTakesItsEventsAwayEvenWhenTheNextReadFailsOrTheAppRestarts() async {
+        tick(Self.family)
+        tick(Self.work)
+        await calendars.refresh()
+        #expect(file?.contains("Event in Family") == true)
+        mac.during = { throw Refusal("No calendars.") }
+        tick(Self.family, false)
+        await calendars.refresh()
+        #expect(file == nil)
+
+        mac.during = nil
+        tick(Self.family)
+        await calendars.refresh()
+        tick(Self.family, false)
+        mac.during = { throw Refusal("No calendars.") }
+        await Calendars(agents: Agents(defaults: defaults), source: Self.source(mac), defaults: defaults).refresh()
+        #expect(file == nil)
+    }
+
+    @Test func withOneTickedCalendarMissingNothingIsSaidRatherThanThatItsDaysAreFree() async {
+        tick(Self.family)
+        tick(Self.work)
+        await calendars.refresh()
+        mac.calendars = [Self.family]
+        await calendars.refresh()
+        #expect(file == nil)
+        mac.calendars = [Self.family, Self.work]
+        await calendars.refresh()
+        #expect(file?.contains("Event in Work") == true)
+    }
+
+    @Test func macOSIsAskedOnlyWhenTheOperatorPressesAllow() async {
+        mac.access = .notAsked
+        tick(Self.family)
+        calendars.start()
+        await calendars.refresh()
+        await calendars.list()
+        #expect(mac.asks == 0)
+        await calendars.ask()
+        #expect(mac.asks == 1)
     }
 
     @Test func oneUntickedDuringAReadCannotComeBack() async {

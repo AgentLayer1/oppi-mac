@@ -44,7 +44,7 @@ final class Calendars {
     @ObservationIgnored private var waiting: Task<Void, any Error>?
     @ObservationIgnored private var resting: Task<Void, any Error>?
 
-    private static let foldersKey = "calendarFolders"
+    private static let writtenKey = "calendarFiles"
 
     init(agents: Agents, source: CalendarSource = .mac, defaults: UserDefaults = .standard) {
         self.agents = agents
@@ -56,14 +56,15 @@ final class Calendars {
     /// The agents that may see something now.
     private var wanted: [AgentHome] {
         guard source.access() == .allowed else { return [] }
-        return agents.configuration.homes.filter { $0.calendars?.isEmpty == false }
+        return agents.configuration.homes.filter { !$0.ticked.isEmpty }
     }
 
-    /// Where this copy of the app wrote a file, kept so a removed agent's still goes. Only these are ever deleted: a debug
-    /// build must leave the files of the Oppi in use alone.
-    private var folders: Set<String> {
-        get { Set(defaults.stringArray(forKey: Self.foldersKey) ?? []) }
-        set { defaults.set(newValue.sorted(), forKey: Self.foldersKey) }
+    /// The homes this copy of the app wrote a file in, each with the calendars it was written from, kept so that one from a
+    /// calendar no longer ticked goes, a removed agent's included. Only these are ever deleted: a debug build must leave the
+    /// files of the Oppi in use alone.
+    private var written: [String: [CalendarChoice.ID]] {
+        get { defaults.dictionary(forKey: Self.writtenKey) as? [String: [CalendarChoice.ID]] ?? [:] }
+        set { defaults.set(newValue, forKey: Self.writtenKey) }
     }
 
     /// Watches for whatever can change a file, for as long as the app runs. With nothing ticked nothing is read, and no
@@ -151,7 +152,7 @@ final class Calendars {
         isListing = false
         let now = Date.now
         let timeZone = TimeZone.autoupdatingCurrent
-        let ids = Set(asked.flatMap { $0.calendars ?? [] }.map(\.id))
+        let ids = Set(asked.flatMap(\.ticked))
         do {
             let reading = try await source.read(CalendarFile.window(at: now, in: timeZone), ids)
             all = reading.calendars
@@ -173,24 +174,25 @@ final class Calendars {
     }
 
     private func update(_ home: AgentHome, from reading: CalendarReading, at now: Date, in timeZone: TimeZone) {
-        let ticked = Set((home.calendars ?? []).map(\.id))
+        let ticked = home.ticked
         let names = Dictionary(reading.calendars.filter { ticked.contains($0.id) }.map { ($0.id, $0.title) }) { first, _ in first }
-        // With every ticked calendar gone, a file with no events would say the days are free.
-        guard !names.isEmpty else { return remove(from: home) }
+        // With one of them missing, a file from the rest would say its days are free. Settings says which it is.
+        guard names.count == ticked.count else { return remove(from: home) }
         let file = CalendarFile(reading.candidates, names: names, at: now, in: timeZone)
         unclear[home.id] = file.unclear
         attempt {
-            folders.insert(home.folder.path)
+            written[home.folder.path] = ticked.sorted()
             try file.write(to: home)
         }
     }
 
-    /// Takes the file from every home that shouldn't have one now.
+    /// Takes away every file with something in it that its agent may not see now. The next read writes what is left.
     private func tidy() {
         access = source.access()
-        let kept = Set(wanted.map(\.folder.path))
-        unclear = unclear.filter { id, _ in wanted.contains { $0.id == id } }
-        for path in folders.subtracting(kept) {
+        let homes = wanted
+        let ticked = Dictionary(homes.map { ($0.folder.path, $0.ticked) }) { first, _ in first }
+        unclear = unclear.filter { id, _ in homes.contains { $0.id == id } }
+        for (path, calendars) in written where !Set(calendars).isSubset(of: ticked[path] ?? []) {
             remove(from: AgentHome(id: UUID(), folder: URL(filePath: path)))
         }
     }
@@ -198,13 +200,17 @@ final class Calendars {
     private func remove(from home: AgentHome) {
         unclear[home.id] = nil
         attempt {
-            guard folders.contains(home.folder.path) else { return }
+            guard written[home.folder.path] != nil else { return }
             try CalendarFile.remove(from: home)
-            folders.remove(home.folder.path)
+            written[home.folder.path] = nil
         }
     }
 
     private func attempt(_ work: () throws -> Void) {
         do { try work() } catch { problem = error.localizedDescription }
     }
+}
+
+private extension AgentHome {
+    var ticked: Set<CalendarChoice.ID> { Set((calendars ?? []).map(\.id)) }
 }
