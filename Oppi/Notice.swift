@@ -13,15 +13,9 @@ struct Notice: Equatable, Sendable {
     /// The words can come from anywhere the agent reads, so they are one short line each.
     init(home: AgentHome, title: String, body: String) throws {
         self.home = home.id
-        self.title = Self.line(title, 80)
-        self.body = Self.line(body, 200)
+        self.title = title.oneLine(80)
+        self.body = body.oneLine(200)
         guard !self.title.isEmpty else { throw Refusal("There's nothing to say.") }
-    }
-
-    private static func line(_ text: String, _ limit: Int) -> String {
-        let words = text.components(separatedBy: .controlCharacters.union(.whitespacesAndNewlines)).filter { !$0.isEmpty }
-        let whole = words.joined(separator: " ")
-        return whole.count <= limit ? whole : whole.prefix(limit - 1) + "…"
     }
 
     /// macOS asks the operator once; after that this changes nothing.
