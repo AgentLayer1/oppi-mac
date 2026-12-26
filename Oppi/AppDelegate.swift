@@ -1,7 +1,9 @@
 import AppKit
+import UserNotifications
 
 @MainActor
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private var agents: Agents?
     private var panel: PanelController?
     private var settings: SettingsWindow?
     private var heartbeats: Heartbeats?
@@ -17,6 +19,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         NSApp.mainMenu = mainMenu()
         let agents = Agents()
+        self.agents = agents
+        UNUserNotificationCenter.current().delegate = self
         let heartbeats = Heartbeats(agents: agents)
         self.heartbeats = heartbeats
         let settings = SettingsWindow(agents: agents, heartbeats: heartbeats)
@@ -89,5 +93,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             main.addItem(item)
         }
         return main
+    }
+}
+
+extension AppDelegate: UNUserNotificationCenterDelegate {
+    /// Shown even while the panel is open: it may be on another agent.
+    nonisolated func userNotificationCenter(_: UNUserNotificationCenter, willPresent _: UNNotification) async -> UNNotificationPresentationOptions {
+        [.banner, .list]
+    }
+
+    /// A click opens the panel on the agent it came from.
+    nonisolated func userNotificationCenter(_: UNUserNotificationCenter, didReceive response: UNNotificationResponse) async {
+        let home = Notice.home(of: response)
+        await MainActor.run {
+            if let home { agents?.selected = home }
+            panel?.show()
+        }
     }
 }

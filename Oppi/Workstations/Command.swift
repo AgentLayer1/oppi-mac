@@ -5,6 +5,8 @@ enum Command: Equatable {
     /// The prompt arrives on standard input.
     case openSession(home: String, launcher: String, title: String)
     case openFile(home: String, path: String)
+    /// The words arrive on standard input.
+    case notify(home: String, title: String)
 
     /// Nil when the app was simply opened.
     init?(_ arguments: [String]) {
@@ -17,6 +19,8 @@ enum Command: Equatable {
             self = .openSession(home: value("--home"), launcher: value("--launcher"), title: value("--title"))
         case "open-file":
             self = .openFile(home: value("--home"), path: value("--path"))
+        case "notify":
+            self = .notify(home: value("--home"), title: value("--title"))
         default:
             return nil
         }
@@ -28,7 +32,8 @@ enum Command: Equatable {
     func run(
         _ configuration: Configuration = .load(),
         prompt: @Sendable () throws -> String = { String(decoding: try FileHandle.standardInput.readToEnd() ?? Data(), as: UTF8.self) },
-        openDocument: @escaping @Sendable (URL) async throws -> Void = { try await Applications.openDocument($0) }
+        openDocument: @escaping @Sendable (URL) async throws -> Void = { try await Applications.openDocument($0) },
+        show: @escaping @Sendable (Notice) async throws -> Void = { try await $0.show() }
     ) async -> Int32 {
         do {
             switch self {
@@ -38,6 +43,8 @@ enum Command: Equatable {
                 print(try await Self.withinTimeout { try await workstation.openSession(launch) })
             case let .openFile(home, path):
                 try await openDocument(HomeFile(home: added(home, in: configuration), path: path).url)
+            case let .notify(home, title):
+                try await show(Notice(home: added(home, in: configuration), title: title, body: prompt()))
             }
             return 0
         } catch {

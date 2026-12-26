@@ -50,6 +50,20 @@ struct CommandTests {
         )
     }
 
+    @Test func aNotificationIsShortPlainAndOnlyForAHomeTheOperatorAdded() async throws {
+        let fixture = try Fixture()
+        let calls = Calls { _ in .said("") }
+        let show: @Sendable (Notice) async throws -> Void = { _ = await calls.take([$0.title, $0.body]) }
+        let command = try #require(Command(["Oppi", "notify", "--home", fixture.home.folder.path, "--title", "Ada · 2 proposals"]))
+        let words = "Reply to\u{1B}[31m the\n review; " + String(repeating: "x", count: 300)
+
+        #expect(await command.run(Configuration(), prompt: { words }, show: show) == 1)
+        #expect(await command.run(Configuration(homes: [fixture.home]), prompt: { words }, show: show) == 0)
+        let shown = try #require(await calls.made.first)
+        #expect(shown[0] == "Ada · 2 proposals")
+        #expect(shown[1].hasPrefix("Reply to [31m the review; xxx") && shown[1].hasSuffix("…") && shown[1].count == 200)
+    }
+
     @Test func worksOnlyForAHomeTheOperatorAdded() async throws {
         let fixture = try Fixture()
         let report = try fixture.write("reports/plan.md")

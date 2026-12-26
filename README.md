@@ -39,6 +39,7 @@ Oppi is the Mac app for it. It sits in your menu bar, shows what each agent has 
 | 📥 **One inbox** | What your agents [propose](https://agentlayer.one/docs/use/proposals) and what they [noticed](https://agentlayer.one/docs/use/notes). Start it, put it off, or dismiss it. The number beside the octopus is how many things wait for you |
 | 🗂️ **Every agent, one panel** | Tasks, projects, goals, reports and recent files, with a tab for each agent |
 | 💓 **Jobs that keep running** | Switch on an agent's [heartbeat](https://agentlayer.one/docs/use/heartbeat) and Oppi runs it out of sight, in Claude Code, on the plan you already have |
+| 🔔 **A tap on the shoulder** | A notification when a job has something for you, at most ten a day for each agent, plus its notes. Click it and the panel opens on that agent |
 | 🚀 **Work opens where you work** | Press Start and a session opens in [cmux](https://cmux.com) or Rex, already briefed. Any other terminal: Oppi copies the command |
 | 📌 **Out of the way** | Click the octopus, do the thing, click away. Or pin the panel beside your work |
 
@@ -88,7 +89,7 @@ flowchart LR
   you([You]) -->|click| app[Oppi]
   app -->|"asks what it means"| plugin[AgentLayer plugin]
   plugin <-->|reads and writes| home[(Agent's folder)]
-  plugin -->|"open this session"| app
+  plugin -->|"open this, tell you that"| app
   app --> terminal[cmux, Rex or clipboard]
 ```
 
