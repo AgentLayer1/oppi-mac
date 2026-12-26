@@ -8,6 +8,7 @@ set -euo pipefail
 
 repo=${0:A:h:h}
 app=/Applications/Oppi.app
+number=$(git -C "$repo" rev-list --count HEAD)
 temp=${TMPDIR:-/tmp}
 # Built outside the repo and thrown away: macOS could open a second copy when you click a notification.
 build=$(mktemp -d "${temp%/}/oppi-install-XXXXXX")
@@ -15,7 +16,7 @@ trap 'rm -rf "$build"' EXIT
 
 xcodebuild -project "$repo/Oppi.xcodeproj" -scheme Oppi -configuration Release \
   -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$build" \
-  CURRENT_PROJECT_VERSION="$(git -C "$repo" rev-list --count HEAD)" -quiet build
+  CURRENT_PROJECT_VERSION="$number" -quiet build
 rm -rf "$app"
 ditto "$build/Build/Products/Release/Oppi.app" "$app"
 open -n "$app"

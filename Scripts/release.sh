@@ -11,6 +11,10 @@
 set -euo pipefail
 
 repo=${0:A:h:h}
+# The tag has to name exactly what was built.
+[[ -z $(git -C "$repo" status --porcelain) ]] || { echo "Commit or put away your changes first." >&2; exit 1 }
+commit=$(git -C "$repo" rev-parse HEAD)
+number=$(git -C "$repo" rev-list --count HEAD)
 image="$repo/dist/Oppi.dmg"
 feed="$repo/dist/appcast.xml"
 temp=${TMPDIR:-/tmp}
@@ -19,7 +23,7 @@ trap 'rm -rf "$build"' EXIT
 
 xcodebuild -project "$repo/Oppi.xcodeproj" -scheme Oppi -configuration Release -destination "generic/platform=macOS" \
   -derivedDataPath "$build/derived" -archivePath "$build/Oppi.xcarchive" \
-  CURRENT_PROJECT_VERSION="$(git -C "$repo" rev-list --count HEAD)" ENABLE_HARDENED_RUNTIME=YES -quiet archive
+  CURRENT_PROJECT_VERSION="$number" ENABLE_HARDENED_RUNTIME=YES -quiet archive
 plutil -create xml1 "$build/export.plist"
 plutil -insert method -string developer-id "$build/export.plist"
 xcodebuild -exportArchive -archivePath "$build/Oppi.xcarchive" -exportPath "$build/export" \
@@ -39,8 +43,9 @@ mkdir "$build/feed"
 cp "$image" "$build/feed"
 "$build/derived/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast" --account oppi --maximum-deltas 0 \
   --download-url-prefix "https://github.com/AgentLayer1/oppi-mac/releases/download/v$version/" -o "$feed" "$build/feed"
-grep -q edSignature "$feed"
+# Only there when the Keychain's key is the one in Info.plist. With another, every Oppi out there would refuse the update.
+grep -q 'sparkle:edSignature=' "$feed"
 
 echo "Oppi $version is ready: $image"
-echo "Open it and drag Oppi across once. Then publish it, which the download button points at:"
-echo "  ( cd ${(q)repo} && gh release create v$version dist/Oppi.dmg dist/appcast.xml --title 'Oppi $version' --generate-notes )"
+echo "Open it and drag Oppi across once. Then push, and publish it, which the download button points at:"
+echo "  ( cd ${(q)repo} && gh release create v$version dist/Oppi.dmg dist/appcast.xml --target $commit --title 'Oppi $version' --generate-notes )"
