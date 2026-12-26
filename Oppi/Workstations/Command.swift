@@ -7,6 +7,8 @@ enum Command: Equatable {
     case openFile(home: String, path: String)
     /// The words arrive on standard input.
     case notify(home: String, title: String)
+    /// From a newer plugin. Taken for someone opening the app, it would replace the one that is running.
+    case unknown(String)
 
     /// Nil when the app was simply opened.
     init?(_ arguments: [String]) {
@@ -21,6 +23,8 @@ enum Command: Equatable {
             self = .openFile(home: value("--home"), path: value("--path"))
         case "notify":
             self = .notify(home: value("--home"), title: value("--title"))
+        case let word? where !word.hasPrefix("-"):
+            self = .unknown(word)
         default:
             return nil
         }
@@ -45,6 +49,8 @@ enum Command: Equatable {
                 try await openDocument(HomeFile(home: added(home, in: configuration), path: path).url)
             case let .notify(home, title):
                 try await show(Notice(home: added(home, in: configuration), title: title, body: prompt()))
+            case let .unknown(word):
+                throw Refusal("This Oppi doesn't know \(word). Update the app.")
             }
             return 0
         } catch {

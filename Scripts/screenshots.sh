@@ -14,7 +14,9 @@ pictures=${1:-"$repo/docs/images"}
 pictures=${pictures:A}
 temp=${TMPDIR:-/tmp}
 stage=$(mktemp -d "${temp%/}/oppi-screenshots-XXXXXX")
-trap 'rm -r "$stage"' EXIT
+app="$repo/build/Build/Products/Debug/Oppi.app"
+# The copy it builds goes too: macOS could open that one, not yours, when you click a notification.
+trap 'rm -rf "$stage" "$app"' EXIT
 
 bun "$plugin/skills/dashboard/scripts/demo-home.ts" --agents "$stage/Documents/Agents" > /dev/null
 xcodebuild -project "$repo/Oppi.xcodeproj" -scheme Oppi -configuration Debug \
@@ -22,5 +24,5 @@ xcodebuild -project "$repo/Oppi.xcodeproj" -scheme Oppi -configuration Debug \
 # In a made-up home folder, so Settings shows ~/Documents/Agents/Oppi and none of your own paths.
 mkdir "$stage/Developer"
 ln -s "$plugin" "$stage/Developer/agentlayer-agent"
-CFFIXED_USER_HOME="$stage" "$repo/build/Build/Products/Debug/Oppi.app/Contents/MacOS/Oppi" screenshots \
+CFFIXED_USER_HOME="$stage" "$app/Contents/MacOS/Oppi" screenshots \
   "$stage/Documents/Agents" "$stage/Developer/agentlayer-agent" "$pictures"

@@ -50,6 +50,11 @@ struct CommandTests {
         )
     }
 
+    @Test func aCommandItDoesNotKnowIsRefusedInsteadOfOpeningAnotherOppi() async {
+        #expect(Command(["Oppi", "open-window", "--home", "/a"]) == .unknown("open-window"))
+        #expect(await Command.unknown("open-window").run(Configuration()) == 1)
+    }
+
     @Test func aNotificationIsShortPlainAndOnlyForAHomeTheOperatorAdded() async throws {
         let fixture = try Fixture()
         let calls = Calls { _ in .said("") }

@@ -1,15 +1,17 @@
 import AppKit
 
-// The plugin runs this same executable to open a session or a file. That run shows nothing and answers with its exit code.
-if let command = Command(CommandLine.arguments) {
+#if DEBUG
+    let screenshots: (any NSApplicationDelegate)? = Screenshots(CommandLine.arguments)
+#else
+    let screenshots: (any NSApplicationDelegate)? = nil
+#endif
+
+// The plugin runs this same executable to ask for something. That run shows nothing and answers with its exit code.
+if screenshots == nil, let command = Command(CommandLine.arguments) {
     Task { exit(await command.run()) }
     dispatchMain()
 }
 
-#if DEBUG
-    let delegate: any NSApplicationDelegate = Screenshots(CommandLine.arguments) ?? AppDelegate()
-#else
-    let delegate = AppDelegate()
-#endif
+let delegate = screenshots ?? AppDelegate()
 NSApplication.shared.delegate = delegate
 NSApplication.shared.run()
