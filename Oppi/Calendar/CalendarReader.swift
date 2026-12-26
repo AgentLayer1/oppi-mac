@@ -3,6 +3,9 @@ import EventKit
 /// The only code that touches the Mac's calendar. macOS has no read-only permission, so reading and nothing else is a
 /// promise this file keeps, and a test holds it to that.
 actor CalendarReader {
+    /// Posted when anything in the calendar changed, while a store exists.
+    static let changed = Notification.Name.EKEventStoreChanged
+
     private lazy var store = EKEventStore()
 
     /// Being allowed only to add events counts as refused: it shows none.

@@ -1,4 +1,4 @@
-import Foundation
+import AppKit
 import Observation
 
 enum CalendarAccess: Sendable {
@@ -39,6 +39,8 @@ final class Calendars {
     @ObservationIgnored private var isReading = false
     /// Something changed since the last read began, so another follows it.
     @ObservationIgnored private var isDue = false
+    @ObservationIgnored private var waiting: Task<Void, any Error>?
+    @ObservationIgnored private var resting: Task<Void, any Error>?
 
     private static let foldersKey = "calendarFolders"
 
@@ -60,6 +62,57 @@ final class Calendars {
     private var folders: Set<String> {
         get { Set(defaults.stringArray(forKey: Self.foldersKey) ?? []) }
         set { defaults.set(newValue.sorted(), forKey: Self.foldersKey) }
+    }
+
+    /// Watches for whatever can change a file, for as long as the app runs. With nothing ticked nothing is read, and no
+    /// timer runs.
+    func start() {
+        watchSettings()
+        // An account that syncs changes many events at once, which is one refresh.
+        watch(CalendarReader.changed, after: .seconds(2))
+        watch(.NSCalendarDayChanged)
+        watch(.NSSystemTimeZoneDidChange)
+        watch(NSWorkspace.didWakeNotification, from: NSWorkspace.shared.notificationCenter)
+        refresh(after: .zero)
+    }
+
+    private func watch(_ name: Notification.Name, from center: NotificationCenter = .default, after wait: Duration = .zero) {
+        Task { [weak self] in
+            for await _ in center.notifications(named: name).map({ _ in }) {
+                self?.refresh(after: wait)
+            }
+        }
+    }
+
+    private func watchSettings() {
+        withObservationTracking { _ = agents.configuration } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.watchSettings()
+                self?.refresh(after: .zero)
+            }
+        }
+    }
+
+    /// A new change restarts the wait, so a burst of them is read once.
+    private func refresh(after wait: Duration) {
+        waiting?.cancel()
+        waiting = Task {
+            try await Task.sleep(for: wait)
+            // Not part of the wait, so a change that comes in doesn't stop a read half way.
+            Task {
+                await refresh()
+                rest()
+            }
+        }
+    }
+
+    /// Looks again in half an hour, in case macOS never said something changed.
+    private func rest() {
+        resting?.cancel()
+        resting = wanted.isEmpty ? nil : Task {
+            try await Task.sleep(for: .seconds(30 * 60), tolerance: .seconds(5 * 60))
+            refresh(after: .zero)
+        }
     }
 
     func ask() async {

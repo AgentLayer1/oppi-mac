@@ -288,6 +288,17 @@ final class CalendarsTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.outside.path) == ["calendar.json"])
     }
 
+    @Test(.timeLimit(.minutes(1))) func onceStartedAChangeInSettingsOrInTheCalendarReachesTheFile() async {
+        calendars.start()
+        tick(Self.family)
+        while file?.contains("Event in Family") != true { await Task.yield() }
+        mac.calendars = [CalendarChoice(id: "family", title: "Everyone", account: "iCloud")]
+        NotificationCenter.default.post(name: CalendarReader.changed, object: nil)
+        while file?.contains("Event in Everyone") != true { try? await Task.sleep(for: .milliseconds(20)) }
+        tick(Self.family, false)
+        while file != nil { await Task.yield() }
+    }
+
     @Test func anAgentSavedBeforeCalendarsStillReads() throws {
         let old = #"{"homes":[{"id":"\#(UUID().uuidString)","folder":"file:///a/","heartbeat":{"isOn":true,"everyMinutes":30,"engine":"claude"}}],"workstation":"rex"}"#
         let read = try JSONDecoder().decode(Configuration.self, from: Data(old.utf8))
