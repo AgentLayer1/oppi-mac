@@ -52,13 +52,13 @@
             guard let defaults = UserDefaults(suiteName: Self.suite) else { throw Refusal("No preferences to use.") }
             defer { defaults.removePersistentDomain(forName: Self.suite) }
             let homes = ["Oppi", "Nova", "Scout"].enumerated().map { index, name in
-                AgentHome(id: UUID(), folder: agentsFolder.appending(path: name), heartbeat: HeartbeatSettings(isOn: index < 2))
+                AgentHome(id: UUID(), folder: agentsFolder.appending(path: name), heartbeat: HeartbeatSettings(isOn: index < 2, engine: index == 1 ? .checks : .claude))
             }
             Configuration(homes: homes, pluginFolder: plugin).save(to: defaults)
             defaults.set(Self.height, forKey: PanelController.heightKey)
 
             let agents = Agents(defaults: defaults)
-            let heartbeats = Heartbeats(agents: agents, states: Dictionary(uniqueKeysWithValues: homes.prefix(2).map { ($0.id, .working) }))
+            let heartbeats = Heartbeats(agents: agents, states: [homes[0].id: .working, homes[1].id: .checking])
             let updates = Updates()
             updates.isAutomatic = true
             let settings = SettingsWindow(agents: agents, heartbeats: heartbeats, updates: updates)

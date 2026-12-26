@@ -38,7 +38,7 @@ Oppi is the Mac app for it. It sits in your menu bar, shows what each agent has 
 |---|---|
 | 📥 **One inbox** | What your agents [propose](https://agentlayer.one/docs/use/proposals) and what they [noticed](https://agentlayer.one/docs/use/notes). Start it, put it off, or dismiss it. The number beside the octopus is how many things wait for you |
 | 🗂️ **Every agent, one panel** | Tasks, projects, goals, reports and recent files, with a tab for each agent |
-| 💓 **Jobs that keep running** | Switch on an agent's [heartbeat](https://agentlayer.one/docs/use/heartbeat) and Oppi runs it out of sight, in Claude Code, on the plan you already have |
+| 💓 **Jobs that keep running** | Switch on an agent's [heartbeat](https://agentlayer.one/docs/use/heartbeat) and Oppi runs it out of sight: in Claude Code, on the plan you already have, or with no AI at all |
 | 🔔 **A tap on the shoulder** | A notification when a job has something for you, at most ten a day for each agent, plus its notes. Click it and the panel opens on that agent. Or turn them off |
 | 🚀 **Work opens where you work** | Press Start and a session opens in [Rex](https://superlogical.com/rex) or [cmux](https://cmux.com), already briefed. Any other terminal: Oppi copies the command |
 | ✨ **Always current** | A new version downloads quietly, and a button by the gear installs it when you're ready |
@@ -62,7 +62,10 @@ The [docs](https://agentlayer.one/docs/workstation/mac-app) walk through each pa
 
 ## The heartbeat
 
-An agent's jobs need something awake to run them. Oppi opens an ordinary Claude Code session for each agent, out of sight, and looks after it.
+An agent's jobs need something awake to run them. For each agent, pick what does it:
+
+- **Claude** runs every job, in an ordinary Claude Code session that Oppi opens out of sight and looks after.
+- **Checks only** runs reminders and checks, such as pull requests, CI and new versions, with no AI and no Claude Code. Briefs, task suggestions and brain refreshes need Claude.
 
 <div align="center">
 <picture>
@@ -71,10 +74,10 @@ An agent's jobs need something awake to run them. Oppi opens an ordinary Claude 
 </picture>
 </div>
 
-- **It uses your plan.** The session signs in the way your own do, or on the agent's [own account](https://agentlayer.one/docs/run/billing). An API key left in your shell profile is dropped first, so it can't bill you by the token.
+- **Claude uses your plan.** The session signs in the way your own do, or on the agent's [own account](https://agentlayer.one/docs/run/billing). An API key left in your shell profile is dropped first, so it can't bill you by the token.
 - **One per agent.** If you already run `/heartbeat` in a terminal, Oppi leaves it alone and says which session has it.
 - **It looks after itself.** A session that ends is started again. One that can't start or stops responding is marked on the icon, and Settings says why.
-- **Quitting turns it off.** Oppi asks first, then ends each session properly.
+- **Quitting turns it off.** Oppi asks first, then ends each heartbeat properly.
 
 ## How it fits together
 

@@ -52,6 +52,41 @@ struct HeartbeatTests {
         looks(after(40, 301), .start, .failing("claude isn't installed"), "however many")
     }
 
+    @Test func checksTickOnceAMinuteAndStandAsideForAClaudeSession() {
+        func looks(_ rule: ChecksRule, _ isDue: Bool, _ state: HeartbeatState, _ why: Comment, at line: SourceLocation = #_sourceLocation) {
+            let found = rule.step(at: Self.now)
+            #expect(found.isDue == isDue && found.1 == state, why, sourceLocation: line)
+        }
+        looks(.init(record: record(by: nil)), true, .starting, "just turned on")
+        looks(.init(record: record(by: nil), sinceTick: 59, hasWorked: true), false, .checking, "ticked a moment ago")
+        looks(.init(record: record(by: nil, tick: 30000), sinceTick: 60, hasWorked: true), true, .checking, "after a night's sleep, with no error")
+        looks(.init(record: record(by: "theirs")), false, .elsewhere("Ada · 1234"), "a session in a terminal does it all")
+        looks(.init(record: record(by: "theirs", beat: 200), hasWorked: true), true, .checking, "that session is gone")
+        looks(.init(record: record(by: "mine"), lastSession: "mine"), true, .starting, "a lock its own session left behind")
+        looks(.init(record: record(by: nil), sinceTick: 60, hasWorked: true, failures: 3, problem: "no Bun"), true, .failing("no Bun"), "failing, and still trying")
+    }
+
+    @Test(.timeLimit(.minutes(1))) @MainActor func checksNeverOverlapAndSayTheyAreOffOnlyOnceTheLastTickIsDone() async throws {
+        var log: [String] = []
+        var release: CheckedContinuation<Void, Never>?
+        let checks = try HeartbeatChecks(home: Fixture().home) {
+            log.append("tick")
+            await withCheckedContinuation { release = $0 }
+            log.append("done")
+        } off: {
+            log.append("off")
+        } changed: {}
+
+        #expect(checks.look(HeartbeatRecord(), lastSession: nil, uptime: 1000) == .starting)
+        while release == nil { await Task.yield() }
+        #expect(checks.look(HeartbeatRecord(), lastSession: nil, uptime: 2000) == .starting)
+        async let ended: Void = checks.end()
+        await Task.yield()
+        release?.resume()
+        await ended
+        #expect(log == ["tick", "done", "off"])
+    }
+
     @Test func readsWhatThePluginWritesAndNothingFromAnythingElse() throws {
         let fixture = try Fixture()
         #expect(HeartbeatRecord.read(fixture.home) == HeartbeatRecord())
@@ -66,7 +101,7 @@ struct HeartbeatTests {
     }
 
     @Test @MainActor func theCommandDropsApiKeysAndTurnsTheHeartbeatOn() async throws {
-        let line = HeartbeatSession.command(HeartbeatSettings(isOn: true, everyMinutes: 30), launcher: "agent", id: "abc")
+        let line = HeartbeatSession.command(everyMinutes: 30, launcher: "agent", id: "abc")
         let ran = try await Subprocess.run("/bin/zsh", ["-c", "agent() { print -r -- \"$ANTHROPIC_API_KEY|$@\"; }; \(line)"], environment: ["ANTHROPIC_API_KEY": "key"])
         #expect(ran.output == "|--session-id abc -- /heartbeat 30m\n")
     }

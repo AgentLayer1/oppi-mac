@@ -19,6 +19,8 @@ final class Heartbeats {
     /// Every time here is awake time, which stands still while the Mac sleeps.
     private struct Kept {
         var session: HeartbeatSession?
+        /// Set while this home ticks with no AI.
+        var checks: HeartbeatChecks?
         var lastSession: String?
         var failures = 0
         /// Why the last try failed.
@@ -42,8 +44,8 @@ final class Heartbeats {
 
     /// Whether any heartbeat needs the operator to look.
     var needsLook: Bool { states.values.contains(where: \.needsLook) }
-    /// The agents with a session open, one just removed from Settings included.
-    var running: [AgentHome] { kept.values.compactMap(\.session?.home) }
+    /// The agents whose heartbeat this app runs, one just removed from Settings included.
+    var running: [AgentHome] { kept.values.compactMap { $0.session?.home ?? $0.checks?.home } }
 
     func start() {
         watchSettings()
@@ -83,6 +85,9 @@ final class Heartbeats {
             for session in kept.values.compactMap(\.session) {
                 group.addTask { await session.end() }
             }
+            for checks in kept.values.compactMap(\.checks) {
+                group.addTask { await checks.end() }
+            }
         }
     }
 
@@ -108,6 +113,7 @@ final class Heartbeats {
     private func look() async {
         for id in kept.keys where wanted(id) == nil {
             await kept[id]?.session?.end()
+            await kept[id]?.checks?.end()
             kept[id] = nil
             states[id] = nil
         }
@@ -121,10 +127,23 @@ final class Heartbeats {
         let settings = home.heartbeat ?? HeartbeatSettings()
         let record = HeartbeatRecord.read(home)
         let uptime = ProcessInfo.processInfo.systemUptime
+        let runsChecks = settings.isOn && settings.engine == .checks
+        if !runsChecks, let checks = kept[home.id]?.checks {
+            await checks.end()
+            kept[home.id]?.checks = nil
+        }
         var mine = kept[home.id] ?? Kept()
+        // A session left from before is ended first, below.
+        if runsChecks, mine.session == nil {
+            let checks = mine.checks ?? checks(for: home)
+            mine.checks = checks
+            kept[home.id] = mine
+            show(checks.look(record, lastSession: mine.lastSession), for: home.id)
+            return
+        }
         if record.hasBeat(at: .now) { mine.beatAt = uptime }
         let rule = HeartbeatRule(
-            isOn: settings.isOn,
+            isOn: settings.isOn && !runsChecks,
             everyMinutes: settings.everyMinutes,
             session: mine.session?.id,
             lastSession: mine.lastSession,
@@ -141,7 +160,7 @@ final class Heartbeats {
             mine.failures = 0
         }
         kept[home.id] = mine
-        if states[home.id] != state { states[home.id] = state }
+        show(state, for: home.id)
         switch step {
         case .none:
             break
@@ -155,13 +174,31 @@ final class Heartbeats {
         }
     }
 
+    private func show(_ state: HeartbeatState, for id: AgentHome.ID) {
+        if states[id] != state { states[id] = state }
+    }
+
+    private func checks(for home: AgentHome) -> HeartbeatChecks {
+        var isKnown = false
+        return HeartbeatChecks(home: home) { [agents] in
+            let plugin = try await agents.plugin()
+            if !isKnown { try await plugin.check(home) }
+            isKnown = true
+            try await plugin.tick(home)
+        } off: { [agents] in
+            try? await agents.plugin().turnOff(home)
+        } changed: { [weak self] in
+            self?.wake()
+        }
+    }
+
     private func open(_ home: AgentHome, _ settings: HeartbeatSettings) async {
         do {
             let plugin = try await agents.plugin()
             let launcher = try await plugin.check(home)
             guard !isEnding, wanted(home.id)?.heartbeat == home.heartbeat, kept[home.id]?.session == nil else { return }
             let id = UUID().uuidString.lowercased()
-            let command = HeartbeatSession.command(settings, launcher: launcher, id: id)
+            let command = HeartbeatSession.command(everyMinutes: settings.everyMinutes, launcher: launcher, id: id)
             let session = HeartbeatSession(home: home, id: id, command: command, environment: plugin.environment(for: home)) { [weak self] in
                 self?.kept[home.id]?.fail("Its session keeps ending. Check that \(launcher) starts in a terminal, in the agent's folder.")
                 self?.wake()

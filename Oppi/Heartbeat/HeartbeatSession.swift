@@ -31,11 +31,8 @@ final class HeartbeatSession: NSObject, @preconcurrency LocalProcessTerminalView
 
     /// Signed in the way the operator's own sessions are, on their subscription: a key left in a shell profile would
     /// bill the API instead, so it is dropped first.
-    static func command(_ settings: HeartbeatSettings, launcher: String, id: String) -> String {
-        switch settings.engine {
-        case .claude:
-            "unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN; \(launcher) --session-id \(id) -- '/heartbeat \(settings.everyMinutes)m'"
-        }
+    static func command(everyMinutes: Int, launcher: String, id: String) -> String {
+        "unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN; \(launcher) --session-id \(id) -- '/heartbeat \(everyMinutes)m'"
     }
 
     /// Shows the session as it is. Closing the window leaves it running.

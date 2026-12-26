@@ -11,7 +11,7 @@ A menu bar app beside the agentlayer plugin. It shows each agent's sidebar in a 
 | `Oppi/Homes/` | The agents the operator added, the plugin's command line, path checks |
 | `Oppi/Workstations/` | Rex and cmux, which only open sessions; the clipboard, for no workstation; the default apps, which open documents; and the checked shapes both take (`SessionLaunch`, `HomeFile`) |
 | `Oppi/Panel/` | The icon, the panel, one web view per agent |
-| `Oppi/Heartbeat/` | The rule that keeps each heartbeat up (`HeartbeatRule`), its hidden terminal session, and the loop over every agent |
+| `Oppi/Heartbeat/` | The rule that keeps each heartbeat up (`HeartbeatRule`), its hidden terminal session, the ticks with no AI (`HeartbeatChecks`), and the loop over every agent |
 | `Oppi/Updates.swift` | New versions, through Sparkle: this is its user interface, so none of Sparkle's own windows show |
 | `Oppi/Settings/` | Agents, Heartbeat, Notifications, Workstation, General |
 | `Oppi/Screenshots.swift`, `Scripts/screenshots.sh` | The app photographing itself with made-up agents, in debug builds only |
@@ -25,7 +25,7 @@ A menu bar app beside the agentlayer plugin. It shows each agent's sidebar in a 
 - **A document opens in the default app for its type** (`Applications.openDocument`), never the app the file names for itself, since an agent can mark its own file to open in Terminal.
 - **The panel sizes itself.** Its SwiftUI view sits inside a plain container: as the window's own content view it takes over the size limits and shrinks the window.
 - **It stays open for days, so idle costs nothing.** With the panel closed the app looks at each agent's two files every 15 seconds or so and does nothing else. A page out of view never draws: changing a `WKWebView` that has never been on screen leaves a screen timer running (about 120 wakeups a second each), so the page only counts until it is seen. After touching the panel or the page, check with `sample` that no `CVDisplayLink` thread is left.
-- **A heartbeat is an interactive session on the operator's subscription.** Never `claude -p`, never an API key: `HeartbeatSession.command` drops one a shell profile exports. Another model is a case in `HeartbeatSettings.Engine` and its command there.
+- **A heartbeat is an interactive session on the operator's subscription.** Never `claude -p`, never an API key: `HeartbeatSession.command` drops one a shell profile exports. The other engine, Checks only, has no session: it runs the plugin's `heartbeat tick --checks` about once a minute, stands aside while any Claude session holds the lock, and ends with `heartbeat off`.
 - **The plugin's lock says who runs a heartbeat.** The app reads `runner.json` and the last tick and never writes either. It starts a session only when nobody holds the lock, and quitting sends `/heartbeat off` and waits for the lock to go. After a sleep every lock looks dead until its next beat, so a stale one is only taken over once the Mac has been awake for longer than a beat.
 - **What a session prints is not trusted** (`OutputGuard`): it can't write the clipboard, and a click opens only web links.
 - **The plugin decides what is worth a notification**, and how many a day. `Notice` only shows it: refused while the operator hasn't answered macOS, so the plugin shows the Mac's plain kind; silent once they said no, there or in Settings, never by another way.

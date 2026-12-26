@@ -37,8 +37,20 @@ struct Plugin: Sendable {
         ]) { $1 }
     }
 
-    func run(_ words: [String], in home: AgentHome) async throws -> ProcessResult {
-        try await Subprocess.run(bun, arguments(words), environment: environment(for: home), directory: folder)
+    func run(_ words: [String], in home: AgentHome, timeout: Duration = .seconds(30)) async throws -> ProcessResult {
+        try await Subprocess.run(bun, arguments(words), environment: environment(for: home), directory: folder, timeout: timeout)
+    }
+
+    /// One heartbeat with no AI. The plugin gives a check 45 seconds, and what it found is posted after that.
+    func tick(_ home: AgentHome) async throws {
+        let result = try await run(["heartbeat", "tick", "--checks"], in: home, timeout: .seconds(90))
+        // Its log goes the same way, so only the last line is the reason.
+        guard result.isSuccess else { throw Refusal(result.message.split(separator: "\n").last.map(String.init) ?? "The plugin didn't tick.") }
+    }
+
+    /// Says those ticks stop on purpose, so no screen calls the heartbeat broken.
+    func turnOff(_ home: AgentHome) async throws {
+        _ = try await run(["heartbeat", "off"], in: home, timeout: .seconds(5))
     }
 
     /// Runs one line from a page's button. The plugin alone reads the line and refuses what its buttons don't say.

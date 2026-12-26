@@ -12,7 +12,7 @@ struct HeartbeatSettingsView: View {
                 }
             }
             Section {} footer: {
-                Text("A heartbeat runs the agent's jobs in a Claude session of its own, on the account you're signed in with. It stops when Oppi quits.")
+                Text("A heartbeat runs an agent's jobs as they come due. It stops when Oppi quits.")
             }
         }
         .formStyle(.grouped)
@@ -30,13 +30,18 @@ struct HeartbeatSettingsView: View {
             Text(state.line)
         }
         if settings.isOn {
-            Picker("Run with", selection: change(page.id, settings.engine, \.engine)) {
+            Picker(selection: change(page.id, settings.engine, \.engine)) {
                 ForEach(HeartbeatSettings.Engine.allCases, id: \.self) { Text($0.title).tag($0) }
+            } label: {
+                Text("Run with")
+                Text(settings.engine.summary)
             }
-            Picker("Check for work every", selection: change(page.id, settings.everyMinutes, \.everyMinutes)) {
-                ForEach(HeartbeatSettings.intervals, id: \.self) { Text($0 < 60 ? "\($0) minutes" : "\($0 / 60) hours").tag($0) }
+            if settings.engine == .claude {
+                Picker("Check for work every", selection: change(page.id, settings.everyMinutes, \.everyMinutes)) {
+                    ForEach(HeartbeatSettings.intervals, id: \.self) { Text($0 < 60 ? "\($0) minutes" : "\($0 / 60) hours").tag($0) }
+                }
             }
-            if state.hasSession {
+            if settings.engine == .claude, state.hasSession {
                 HStack {
                     Button("Show Session") { heartbeats.show(page) }
                     Button("Restart") { heartbeats.restart(page.id) }
@@ -58,6 +63,7 @@ private extension HeartbeatState {
         case .off: "Off"
         case .starting: "Starting…"
         case .working: "Running"
+        case .checking: "Running, checks only"
         case let .elsewhere(title): "Running in another session, \(title). Type /heartbeat off there and Oppi takes over."
         case .restarting: "Restarting…"
         case let .failing(why): "Can't start, and still trying. \(why)"

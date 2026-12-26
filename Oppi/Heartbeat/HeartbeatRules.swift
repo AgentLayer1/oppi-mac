@@ -2,13 +2,21 @@ import Foundation
 
 /// What the operator chose for one agent's heartbeat.
 struct HeartbeatSettings: Codable, Hashable, Sendable {
-    /// What runs it. Another model is a case here and its command in `HeartbeatSession`.
+    /// What runs it: a Claude session (`HeartbeatSession`), or no AI at all (`HeartbeatChecks`).
     enum Engine: String, Codable, CaseIterable, Sendable {
-        case claude
+        case claude, checks
 
         var title: String {
             switch self {
             case .claude: "Claude"
+            case .checks: "Checks only"
+            }
+        }
+
+        var summary: String {
+            switch self {
+            case .claude: "Runs every job, in a Claude session of its own, on the account you're signed in with."
+            case .checks: "Runs reminders and checks, with no AI and no Claude. Briefs, task suggestions and brain refreshes need Claude."
             }
         }
     }
@@ -66,6 +74,8 @@ enum HeartbeatState: Equatable, Sendable {
     case off
     case starting
     case working
+    /// Ticking with no AI, as asked.
+    case checking
     /// Another session of the operator's holds it, by its title.
     case elsewhere(String)
     case restarting
