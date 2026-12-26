@@ -1,0 +1,217 @@
+import ServiceManagement
+import SwiftUI
+import UniformTypeIdentifiers
+
+struct AgentSettings: View {
+    let agents: Agents
+    @State private var choosing: Choice?
+    @State private var isChoosing = false
+    @State private var isAdding = false
+    @State private var problem: String?
+    @State private var notice: String?
+
+    /// The first agent also brings the plugin's folder. It is asked for only when the agent's settings don't name one.
+    private enum Choice {
+        case home
+        case plugin(for: URL)
+    }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            List {
+                ForEach(agents.pages) { page in
+                    AgentRow(page: page) { attempt { try agents.remove(page.id) } }
+                }
+                .onMove { source, destination in attempt { try agents.move(from: source, to: destination) } }
+            }
+            .listStyle(.inset)
+            .overlay {
+                if agents.pages.isEmpty { ContentUnavailableView("No agents yet", systemImage: "person.2") }
+            }
+            Divider()
+            HStack {
+                Text(problem ?? notice ?? "Drag to change the order of the tabs.")
+                    .font(.callout)
+                    .foregroundStyle(problem == nil ? AnyShapeStyle(.secondary) : AnyShapeStyle(.red))
+                Spacer()
+                if isAdding { ProgressView().controlSize(.small) }
+                Button("Add an Agent…") { choose(.home) }.disabled(isAdding)
+            }
+            .padding(12)
+        }
+        .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.folder]) { result in
+            guard case let .success(folder) = result else { return }
+            switch choosing {
+            case .home:
+                let plugin = agents.configuration.pluginFolder ?? Plugin.used(by: folder)
+                if plugin == nil {
+                    // The picker can't open again while this one is still closing.
+                    Task { choose(.plugin(for: folder)) }
+                } else {
+                    add(folder, plugin: plugin)
+                }
+            case let .plugin(home):
+                add(home, plugin: folder)
+            case nil:
+                break
+            }
+        }
+        .fileDialogMessage(message)
+    }
+
+    private var message: LocalizedStringKey {
+        if case .plugin = choosing { "Choose the agentlayer plugin's folder. Oppi runs the code in it." } else { "Choose the agent's folder." }
+    }
+
+    private func choose(_ choice: Choice) {
+        problem = nil
+        notice = nil
+        choosing = choice
+        isChoosing = true
+    }
+
+    private func add(_ folder: URL, plugin: URL?) {
+        let isFirst = agents.configuration.pluginFolder == nil
+        isAdding = true
+        Task {
+            defer { isAdding = false }
+            do {
+                try await agents.add(folder, plugin: plugin)
+                if isFirst, let plugin { notice = "Using the plugin in \(plugin.tilde). Change it in General." }
+            } catch {
+                problem = error.localizedDescription
+            }
+        }
+    }
+
+    private func attempt(_ work: () throws -> Void) {
+        do { try work() } catch { problem = error.localizedDescription }
+    }
+}
+
+private struct AgentRow: View {
+    let page: AgentPage
+    let remove: () -> Void
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Image(systemName: "line.3.horizontal").foregroundStyle(.tertiary)
+            Text(page.label.emoji ?? "").font(.title2)
+            VStack(alignment: .leading) {
+                Text(page.label.name)
+                Text(page.home.folder.tilde)
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Button("Remove", systemImage: "minus.circle", action: remove)
+                .labelStyle(.iconOnly)
+                .buttonStyle(.borderless)
+                .help("Remove from Oppi. The agent's folder stays as it is.")
+        }
+        .padding(.vertical, 4)
+    }
+}
+
+struct WorkstationSettings: View {
+    let agents: Agents
+    @State private var access: Access?
+
+    var body: some View {
+        Form {
+            Section {
+                Picker("Open sessions in", selection: Binding { agents.configuration.workstation } set: { try? agents.choose($0) }) {
+                    ForEach(WorkstationName.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+            } footer: {
+                Text(note)
+            }
+            if agents.configuration.workstation != .clipboard { connection }
+        }
+        .formStyle(.grouped)
+        .task(id: agents.configuration.workstation) { await check() }
+    }
+
+    private var note: String {
+        let sessions = agents.configuration.workstation == .clipboard
+            ? "Start and Discuss copy a command to paste in any terminal. "
+            : ""
+        return sessions + "Folders, pages and documents open in Finder and your default apps."
+    }
+
+    private var connection: some View {
+        Section {
+            LabeledContent("Connection") {
+                if let access { AccessLabel(access: access, name: agents.configuration.workstation.title) } else { ProgressView().controlSize(.small) }
+            }
+            Button("Check Again") { Task { await check() } }
+        }
+    }
+
+    private func check() async {
+        access = nil
+        let found = await agents.configuration.workstation.workstation.check()
+        if !Task.isCancelled { access = found }
+    }
+}
+
+private struct AccessLabel: View {
+    let access: Access
+    let name: String
+
+    var body: some View {
+        switch access {
+        case .ready: Label("Ready", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
+        case .notInstalled: Label("\(name) isn't in Applications", systemImage: "xmark.circle")
+        case let .denied(howToFix): Label(howToFix, systemImage: "lock")
+        case let .failed(why): Label(why, systemImage: "exclamationmark.triangle")
+        }
+    }
+}
+
+struct GeneralSettings: View {
+    let agents: Agents
+    @State private var login = SMAppService.mainApp.status
+    @State private var isChoosing = false
+    @State private var problem: String?
+
+    var body: some View {
+        Form {
+            Section {
+                Toggle("Open at login", isOn: Binding { login == .enabled } set: { isOn in
+                    attempt { isOn ? try SMAppService.mainApp.register() : try SMAppService.mainApp.unregister() }
+                    login = SMAppService.mainApp.status
+                })
+            } footer: {
+                if login == .requiresApproval { Text("Allow Oppi in System Settings, under Login Items.") }
+            }
+            Section {
+                LabeledContent("Plugin") {
+                    Text(agents.configuration.pluginFolder?.tilde ?? "Not chosen yet")
+                    Button("Choose…") { isChoosing = true }
+                }
+                if let newer = agents.newerPlugin {
+                    LabeledContent("Your agents run \(newer.tilde)") {
+                        Button("Use It") { attempt { try agents.choosePlugin(newer) } }
+                    }
+                }
+            } footer: {
+                Text(problem ?? "Oppi runs the code in this folder.")
+            }
+        }
+        .formStyle(.grouped)
+        .onAppear { login = SMAppService.mainApp.status }
+        .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.folder]) { result in
+            attempt { try agents.choosePlugin(result.get()) }
+        }
+    }
+
+    private func attempt(_ work: () throws -> Void) {
+        do {
+            try work()
+            problem = nil
+        } catch {
+            problem = error.localizedDescription
+        }
+    }
+}

@@ -1,0 +1,115 @@
+import Foundation
+
+/// The agentlayer plugin's command line, run from the folder the operator chose.
+struct Plugin: Sendable {
+    static let protocolVersion = 1
+
+    let folder: URL
+    let bun: String
+
+    /// How a click went, as the plugin says it.
+    struct Answer: Decodable, Sendable {
+        let status: String
+        let line: String
+
+        static func failed(_ line: String) -> Answer { Answer(status: "failed", line: line) }
+    }
+
+    private struct Ping: Decodable {
+        let ok: Bool
+        let home: String
+        let launcher: String?
+        let `protocol`: Int?
+    }
+
+    /// Bun obeys a `bunfig.toml` and a `.env` in the folder it starts in, which an agent can write. So it starts in the
+    /// plugin's, reads the plugin's own settings file and loads no `.env`.
+    func arguments(_ words: [String]) -> [String] {
+        ["--config=\(folder.appending(path: "bunfig.toml").path)", "--no-env-file", folder.appending(path: "src/cli.ts").path] + words
+    }
+
+    func environment(for home: AgentHome) -> [String: String] {
+        let own = ProcessInfo.processInfo.environment.filter { ["HOME", "USER", "LANG", "TMPDIR"].contains($0.key) }
+        return own.merging([
+            "PATH": "\(URL(filePath: bun).deletingLastPathComponent().path):/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin",
+            "AGENT_HOME": home.folder.path,
+            "AGENTLAYER_APP": Bundle.main.executablePath ?? "",
+        ]) { $1 }
+    }
+
+    func run(_ words: [String], in home: AgentHome) async throws -> ProcessResult {
+        try await Subprocess.run(bun, arguments(words), environment: environment(for: home), directory: folder)
+    }
+
+    /// Runs one line from a page's button. The plugin alone reads the line and refuses what its buttons don't say.
+    func act(on line: String, in home: AgentHome) async -> Answer {
+        do {
+            let result = try await run(["workstations", "sidebar", "act", line], in: home)
+            guard let answer = try? JSONDecoder().decode(Answer.self, from: Data(result.output.utf8)) else {
+                return .failed(result.message.isEmpty ? "The plugin gave no answer." : result.message)
+            }
+            return answer
+        } catch {
+            return .failed("The plugin didn't answer: \(error.localizedDescription)")
+        }
+    }
+
+    /// Checks that `home` is one of this plugin's homes and that both sides speak the same version, and says what starts
+    /// a session in it: `agent` when it has an account of its own, else `claude`.
+    @discardableResult
+    func check(_ home: AgentHome) async throws -> String {
+        let result = try await run(["ping"], in: home)
+        guard let ping = try? JSONDecoder().decode(Ping.self, from: Data(result.output.utf8)) else {
+            throw Refusal("The plugin in \(folder.path) didn't answer. \(result.message)")
+        }
+        guard ping.ok, let asked = RealPath(home.folder.path), RealPath(ping.home) == asked else {
+            throw Refusal("\(home.folder.path) isn't an agent's home.")
+        }
+        guard let version = ping.protocol else {
+            throw Refusal("This plugin is too old for Oppi. Update it, then try again.")
+        }
+        guard version == Self.protocolVersion else {
+            throw Refusal(version > Self.protocolVersion ? "Update Oppi: the plugin is newer." : "Update the plugin: Oppi is newer.")
+        }
+        return ping.launcher == "agent" ? "agent" : "claude"
+    }
+
+    /// The sidebar page, built from the plugin's own files. Asking also brings the home's data up to date.
+    func page(for home: AgentHome) async throws -> String {
+        let result = try await run(["workstations", "sidebar", "page"], in: home)
+        guard result.isSuccess, result.output.hasPrefix("<!doctype html>") else {
+            throw Refusal("The plugin gave no page. \(result.message)")
+        }
+        return result.output
+    }
+
+    /// Changes with each release of the plugin.
+    var version: Date? { folder.appending(path: ".claude-plugin/plugin.json").modified }
+
+    static func validate(_ folder: URL) throws {
+        struct Manifest: Decodable { let name: String }
+        let manifest = try? JSONDecoder().decode(Manifest.self, from: Data(contentsOf: folder.appending(path: ".claude-plugin/plugin.json")))
+        guard manifest?.name == "agentlayer" else { throw Refusal("\(folder.path) isn't the agentlayer plugin.") }
+    }
+
+    /// The plugin a home's status line runs, read once, when the operator adds their first agent. The host already runs
+    /// that path in every session of the home, so taking it here trusts nothing new.
+    static func used(by home: URL) -> URL? {
+        struct Settings: Decodable {
+            struct StatusLine: Decodable { let command: String }
+            let statusLine: StatusLine
+        }
+        let file = home.appending(path: ".claude/settings.local.json")
+        let settings = try? JSONDecoder().decode(Settings.self, from: Data(contentsOf: file))
+        return settings?.statusLine.command.firstMatch(of: #/"(/[^"]+)/src/cli\.ts"/#).map { URL(filePath: String($0.1)) }
+    }
+
+    /// Where Bun is, as the operator's own shell finds it: an app opened from Finder has no PATH of theirs.
+    static func findBun() async throws -> String {
+        let result = try await Subprocess.run("/bin/zsh", ["-ilc", "command -v bun"])
+        guard let path = result.output.split(separator: "\n").last(where: { $0.hasPrefix("/") }) else {
+            throw Refusal("Bun isn't installed, or your shell can't find it.")
+        }
+        return String(path)
+    }
+}

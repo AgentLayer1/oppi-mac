@@ -1,0 +1,139 @@
+import SwiftUI
+
+/// Every agent the operator added, and what they chose in Settings.
+@MainActor
+@Observable
+final class Agents {
+    private(set) var configuration: Configuration
+    private(set) var pages: [AgentPage] = []
+    var selected: AgentHome.ID?
+
+    @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var bun: String?
+    /// The wait between two looks. Only this is ever cut short, never a page on its way.
+    @ObservationIgnored private var resting: Task<Void, any Error>?
+    /// Whether any of the panel can be seen.
+    @ObservationIgnored var isShown = false {
+        didSet { if isShown != oldValue { resting?.cancel() } }
+    }
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        configuration = .load(from: defaults)
+        pages = configuration.homes.map(AgentPage.init)
+        selected = pages.first?.id
+    }
+
+    var current: AgentPage? { pages.first { $0.id == selected } ?? pages.first }
+    var waiting: Int { pages.map(\.waiting).reduce(0, +) }
+
+    /// Keeps every page current for as long as the app runs, since the icon counts them all: closely while the panel is
+    /// open, and seldom while it isn't, which is nearly always.
+    func start() {
+        Task {
+            while true {
+                let found = await refresh()
+                let wait: Duration = !found ? .seconds(30) : isShown ? .seconds(2) : .seconds(15)
+                let rest = Task { try await Task.sleep(for: wait, tolerance: wait / 2) }
+                resting = rest
+                _ = await rest.result
+            }
+        }
+    }
+
+    /// Whether the plugin could be reached. Finding it starts a shell, so a miss waits longer before the next look. Each
+    /// page then goes at its own pace, so a slow home holds up no other.
+    private func refresh() async -> Bool {
+        guard !pages.isEmpty else { return true }
+        do {
+            let plugin = try await plugin()
+            let redrawAfter: Duration = isShown ? .seconds(60) : .seconds(300)
+            for page in pages {
+                Task { await page.refresh(from: plugin, redrawAfter: redrawAfter) }
+            }
+            return true
+        } catch {
+            pages.forEach { $0.problem = error.localizedDescription }
+            return false
+        }
+    }
+
+    /// Adds the agent in `folder` once the plugin says it is one. The first also brings the plugin's folder.
+    func add(_ folder: URL, plugin pluginFolder: URL? = nil) async throws {
+        guard configuration.home(at: folder.path) == nil else { throw Refusal("That agent is already here.") }
+        guard let pluginFolder = pluginFolder ?? configuration.pluginFolder else { throw Refusal("Choose the plugin's folder in Settings.") }
+        let home = AgentHome(id: UUID(), folder: folder)
+        try await plugin(in: pluginFolder).check(home)
+        try change {
+            $0.pluginFolder = pluginFolder
+            $0.homes.append(home)
+        }
+        pages.append(AgentPage(home: home))
+        selected = home.id
+        resting?.cancel()
+    }
+
+    func remove(_ id: AgentHome.ID) throws {
+        try change { $0.homes.removeAll { $0.id == id } }
+        if let page = pages.first(where: { $0.id == id }) {
+            page.close()
+            RexSessions()[page.home] = nil
+        }
+        pages.removeAll { $0.id == id }
+    }
+
+    func move(from source: IndexSet, to destination: Int) throws {
+        try change { $0.homes.move(fromOffsets: source, toOffset: destination) }
+        pages.move(fromOffsets: source, toOffset: destination)
+    }
+
+    func changeHeartbeat(of id: AgentHome.ID, _ edit: (inout HeartbeatSettings) -> Void) throws {
+        try change {
+            guard let index = $0.homes.firstIndex(where: { $0.id == id }) else { return }
+            var settings = $0.homes[index].heartbeat ?? HeartbeatSettings()
+            edit(&settings)
+            $0.homes[index].heartbeat = settings
+        }
+    }
+
+    func choose(_ workstation: WorkstationName) throws {
+        try change { $0.workstation = workstation }
+    }
+
+    func choosePlugin(_ folder: URL) throws {
+        try Plugin.validate(folder)
+        try change { $0.pluginFolder = folder }
+        pages.forEach { $0.reload() }
+        resting?.cancel()
+    }
+
+    private func change(_ edit: (inout Configuration) -> Void) throws {
+        var next = configuration
+        edit(&next)
+        try next.save(to: defaults)
+        configuration = next
+    }
+
+    /// The plugin the first agent runs, when it isn't the one in use: a marketplace update puts each version in a new folder.
+    var newerPlugin: URL? {
+        guard let used = configuration.homes.first.flatMap({ Plugin.used(by: $0.folder) }), used.path != configuration.pluginFolder?.path,
+              (try? Plugin.validate(used)) != nil
+        else { return nil }
+        return used
+    }
+
+    func plugin() async throws -> Plugin {
+        guard let folder = configuration.pluginFolder else { throw Refusal("Choose the plugin's folder in Settings.") }
+        return try await plugin(in: folder)
+    }
+
+    private func plugin(in folder: URL) async throws -> Plugin {
+        try Plugin.validate(folder)
+        if let bun, FileManager.default.isExecutableFile(atPath: bun) {
+            return Plugin(folder: folder, bun: bun)
+        }
+        let found = try await Plugin.findBun()
+        bun = found
+        return Plugin(folder: folder, bun: found)
+    }
+}

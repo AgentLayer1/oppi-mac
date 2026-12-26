@@ -1,0 +1,65 @@
+import Foundation
+
+/// What the plugin asks of the app by running its executable: it does the work, says why when it can't, and exits.
+enum Command: Equatable {
+    /// The prompt arrives on standard input.
+    case openSession(home: String, launcher: String, title: String)
+    case openFile(home: String, path: String)
+
+    /// Nil when the app was simply opened.
+    init?(_ arguments: [String]) {
+        let words = Array(arguments.dropFirst())
+        func value(_ flag: String) -> String {
+            words.firstIndex(of: flag).flatMap { words.indices.contains($0 + 1) ? words[$0 + 1] : nil } ?? ""
+        }
+        switch words.first {
+        case "open-session":
+            self = .openSession(home: value("--home"), launcher: value("--launcher"), title: value("--title"))
+        case "open-file":
+            self = .openFile(home: value("--home"), path: value("--path"))
+        default:
+            return nil
+        }
+    }
+
+    /// Less than the plugin waits, so what happened here is what it hears.
+    private static let timeout = Duration.seconds(15)
+
+    func run(
+        _ configuration: Configuration = .load(),
+        prompt: @Sendable () throws -> String = { String(decoding: try FileHandle.standardInput.readToEnd() ?? Data(), as: UTF8.self) },
+        openDocument: @escaping @Sendable (URL) async throws -> Void = { try await Applications.openDocument($0) }
+    ) async -> Int32 {
+        do {
+            switch self {
+            case let .openSession(home, launcher, title):
+                let launch = try SessionLaunch(home: added(home, in: configuration), prompt: prompt(), launcher: launcher, title: title)
+                let workstation = configuration.workstation.workstation
+                print(try await Self.withinTimeout { try await workstation.openSession(launch) })
+            case let .openFile(home, path):
+                try await openDocument(HomeFile(home: added(home, in: configuration), path: path).url)
+            }
+            return 0
+        } catch {
+            FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
+            return 1
+        }
+    }
+
+    private static func withinTimeout(_ work: @escaping @Sendable () async throws -> String) async throws -> String {
+        try await withThrowingTaskGroup { group in
+            group.addTask(operation: work)
+            group.addTask {
+                try await Task.sleep(for: timeout)
+                throw Refusal("It took too long. Check whether the session opened before trying again.")
+            }
+            defer { group.cancelAll() }
+            return try await group.next() ?? ""
+        }
+    }
+
+    private func added(_ path: String, in configuration: Configuration) throws -> AgentHome {
+        guard let home = configuration.home(at: path) else { throw Refusal("\(path) isn't one of the homes in Oppi's settings.") }
+        return home
+    }
+}

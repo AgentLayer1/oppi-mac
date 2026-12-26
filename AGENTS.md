@@ -1,0 +1,36 @@
+# Oppi for Mac: agent guide
+
+A menu bar app beside the agentlayer plugin. It shows each agent's sidebar in a panel, keeps their heartbeats running, opens sessions in cmux or Rex, and opens files in the operator's default apps. [README.md](README.md) says what it is for; this file is what to know before changing it.
+
+**The plugin decides, the app does.** What a click means, what a session is told and which jobs run belong to the plugin. Windows, processes, permissions and talking to cmux and Rex belong here.
+
+| Folder | What |
+| --- | --- |
+| `Oppi/main.swift` | One executable, two ways in: the app, or a command the plugin runs and waits for (`open-session`, `open-file`) |
+| `Oppi/Homes/` | The agents the operator added, the plugin's command line, path checks |
+| `Oppi/Workstations/` | cmux and Rex, which only open sessions; the clipboard, for no workstation; the default apps, which open documents; and the checked shapes both take (`SessionLaunch`, `HomeFile`) |
+| `Oppi/Panel/` | The icon, the panel, one web view per agent |
+| `Oppi/Heartbeat/` | The rule that keeps each heartbeat up (`HeartbeatRule`), its hidden terminal session, and the loop over every agent |
+| `Oppi/Settings/` | Agents, Heartbeat, Workstation, General |
+| `Oppi/Screenshots.swift`, `Scripts/screenshots.sh` | The app photographing itself with made-up agents, in debug builds only |
+| `Config/` | Signing. Your own team goes in `Local.xcconfig`, which git ignores |
+
+## Rules
+
+- **Nothing in an agent's home decides what runs.** An agent can write there, and this app isn't sandboxed. The plugin's folder is kept in the app's preferences. It is taken once from the first agent's status line, which the host already runs, and only the operator changes it after that. The page comes from the plugin (`workstations sidebar page`) and the home's data goes into it as values, never as a script.
+- **A path from outside is resolved before it is used** (`RealPath`), and `SessionLaunch` and `HomeFile` can only be made from checked parts. Never build a shell line anywhere else.
+- **A document opens in the default app for its type** (`Applications.openDocument`), never the app the file names for itself, since an agent can mark its own file to open in Terminal.
+- **The panel sizes itself.** Its SwiftUI view sits inside a plain container: as the window's own content view it takes over the size limits and shrinks the window.
+- **It stays open for days, so idle costs nothing.** With the panel closed the app looks at each agent's two files every 15 seconds or so and does nothing else. A page out of view never draws: changing a `WKWebView` that has never been on screen leaves a screen timer running (about 120 wakeups a second each), so the page only counts until it is seen. After touching the panel or the page, check with `sample` that no `CVDisplayLink` thread is left.
+- **A heartbeat is an interactive session on the operator's subscription.** Never `claude -p`, never an API key: `HeartbeatSession.command` drops one a shell profile exports. Another model is a case in `HeartbeatSettings.Engine` and its command there.
+- **The plugin's lock says who runs a heartbeat.** The app reads `runner.json` and the last tick and never writes either. It starts a session only when nobody holds the lock, and quitting sends `/heartbeat off` and waits for the lock to go.
+- **Click lines are forwarded unread.** The plugin's `parseLine` is the only grammar.
+- **Keep it thin:** one target, one test bundle, one dependency (SwiftTerm, pinned to the newest version whose build needs no plugin approved), no helper program. `Workstation` is the only protocol, because it comes in kinds.
+- **Tests cover what could run the wrong thing or lose data.** They use throwaway homes (`Fixture`), never a real one, and never a running cmux or Rex.
+- A change to what the app and the plugin say to each other goes in both. One that breaks an older side raises `Plugin.protocolVersion` and the plugin's `ping` together.
+
+## Build
+
+Swift 6, macOS 26, Xcode 27.3, built and tested through the Xcode MCP server. Change a build setting with `xcrun xcodeproj`, or in `Config/Oppi.xcconfig` when it is about signing. The App Sandbox is off, since the app runs the operator's own tools, and the hardened runtime is on.
+
+After a change to the panel, the page or Settings, run `Scripts/screenshots.sh` and look at the pictures in `docs/images/` before committing them. They are the README's, the plugin's and the site's, so no real name or path may show.

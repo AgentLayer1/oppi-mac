@@ -1,0 +1,110 @@
+import Foundation
+@testable import Oppi
+import Testing
+
+struct LaunchTests {
+    @Test func aPromptBecomesOneSafeShellLineReadFromTheAppsOwnFolder() async throws {
+        let fixture = try Fixture()
+        let prompt = "Say \"hi\"; $(touch pwned) `id` 'ok'"
+        let launch = try fixture.launch(prompt, title: "--help\nDraft it")
+        #expect(launch.title == "helpDraft it")
+        #expect(launch.command.hasPrefix("claude -- \"$(cat '\(fixture.prompts.path)/"))
+
+        let kept = try #require(try FileManager.default.contentsOfDirectory(at: fixture.prompts, includingPropertiesForKeys: nil).first)
+        #expect(try FileManager.default.attributesOfItem(atPath: kept.path)[.posixPermissions] as? Int == 0o600)
+        let ran = try await Subprocess.run("/bin/zsh", ["-c", "claude() { print -rn -- \"$2\"; }; \(launch.command)"], directory: fixture.outside)
+        #expect(ran.output == prompt)
+        #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.outside.path).isEmpty)
+    }
+
+    @Test func nothingElseIsLaunched() throws {
+        let fixture = try Fixture()
+        #expect(throws: Refusal.self) { try fixture.launch("Plan", launcher: "rm") }
+        #expect(throws: Refusal.self) { try fixture.launch("") }
+    }
+
+    @Test func onlyADocumentInTheHomeOpens() throws {
+        let fixture = try Fixture()
+        let report = try fixture.write("reports/plan.md")
+        #expect(try HomeFile(home: fixture.home, path: report).url.path == RealPath(report)?.path)
+
+        let outside = fixture.outside.appending(path: "notes.md")
+        try Data("text".utf8).write(to: outside)
+        let refused = [
+            try fixture.write("run.sh"), try fixture.write("run.command"), try fixture.write("plain"),
+            try fixture.link("reports/linked.md", to: outside), outside.path, fixture.home.folder.path + "/reports",
+        ]
+        for path in refused {
+            #expect(throws: Refusal.self, "\(path)") { try HomeFile(home: fixture.home, path: path) }
+        }
+    }
+}
+
+struct CommandTests {
+    @Test func readsWhatThePluginAsksAndNothingWhenOpenedAsAnApp() {
+        #expect(Command(["Oppi"]) == nil)
+        #expect(Command(["Oppi", "-NSDocumentRevisionsDebugMode", "YES"]) == nil)
+        #expect(
+            Command(["Oppi", "open-session", "--home", "/a", "--launcher", "agent", "--title", "Plan"])
+                == .openSession(home: "/a", launcher: "agent", title: "Plan")
+        )
+    }
+
+    @Test func worksOnlyForAHomeTheOperatorAdded() async throws {
+        let fixture = try Fixture()
+        let report = try fixture.write("reports/plan.md")
+        let calls = Calls { _ in .said("") }
+        let open: @Sendable (URL) async throws -> Void = { _ = await calls.take([$0.lastPathComponent]) }
+        let command = Command.openFile(home: fixture.home.folder.path, path: report)
+
+        #expect(await command.run(Configuration(), openDocument: open) == 1)
+        #expect(await calls.made.isEmpty)
+        #expect(await command.run(Configuration(homes: [fixture.home]), openDocument: open) == 0)
+        #expect(await calls.made == [["plan.md"]])
+    }
+}
+
+struct PluginTests {
+    @Test func nothingInAHomeDecidesWhatRuns() throws {
+        let fixture = try Fixture()
+        let plugin = Plugin(folder: URL(filePath: "/plugin"), bun: "/opt/bun/bin/bun")
+        #expect(plugin.arguments(["ping"]) == ["--config=/plugin/bunfig.toml", "--no-env-file", "/plugin/src/cli.ts", "ping"])
+        let environment = plugin.environment(for: fixture.home)
+        #expect(environment["AGENT_HOME"] == fixture.home.folder.path)
+        #expect(environment["PATH"]?.hasPrefix("/opt/bun/bin:") == true)
+        #expect(Set(environment.keys).isSubset(of: ["HOME", "USER", "LANG", "TMPDIR", "PATH", "AGENT_HOME", "AGENTLAYER_APP"]))
+    }
+
+    @Test func theFirstAgentBringsThePluginItsStatusLineRuns() throws {
+        let fixture = try Fixture()
+        let home = fixture.home.folder
+        #expect(Plugin.used(by: home) == nil)
+        try fixture.write(".claude/settings.local.json", #"{"statusLine":{"command":"bun \"--config=/My Code/agentlayer/bunfig.toml\" --no-env-file \"/My Code/agentlayer/src/cli.ts\" statusline"}}"#)
+        #expect(Plugin.used(by: home)?.path == "/My Code/agentlayer")
+        #expect(throws: Refusal.self, "a folder that isn't the plugin is never used") { try Plugin.validate(fixture.outside) }
+        try fixture.write(".claude/settings.local.json", #"{"statusLine":{"command":"~/my-status.sh"}}"#)
+        #expect(Plugin.used(by: home) == nil)
+    }
+
+    @Test func aProgramThatPrintsALotOrFailsIsReadWhole() async throws {
+        let long = try await Subprocess.run("/bin/sh", ["-c", "yes 0123456789 | head -c 300000; echo no >&2; exit 3"])
+        #expect(long.output.utf8.count == 300_000)
+        #expect(long.status == 3)
+        #expect(long.message == "no")
+    }
+
+    @Test func aProgramThatHangsIsStoppedAndOneItLeavesBehindIsNotWaitedFor() async throws {
+        await #expect(throws: Refusal("sleep didn't answer in time.")) {
+            try await Subprocess.run("/bin/sleep", ["30"], timeout: .milliseconds(200))
+        }
+        let start = ContinuousClock.now
+        let quick = try await Subprocess.run("/bin/sh", ["-c", "sleep 30 & echo /opt/bun"])
+        #expect(quick.output == "/opt/bun\n")
+        #expect(start.duration(to: .now) < .seconds(5))
+
+        let hanging = Task { try await Subprocess.run("/bin/sleep", ["30"]) }
+        try await Task.sleep(for: .milliseconds(100))
+        hanging.cancel()
+        await #expect(throws: CancellationError.self) { try await hanging.value }
+    }
+}

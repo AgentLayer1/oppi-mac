@@ -1,0 +1,74 @@
+import SwiftUI
+
+struct HeartbeatSettingsView: View {
+    let agents: Agents
+    let heartbeats: Heartbeats
+    @State private var problem: String?
+
+    var body: some View {
+        Form {
+            ForEach(agents.pages) { page in
+                Section {
+                    row(page)
+                }
+            }
+            Section {} footer: {
+                Text(problem ?? "A heartbeat runs the agent's jobs in a Claude session of its own, on the account you're signed in with. It stops when Oppi quits.")
+            }
+        }
+        .formStyle(.grouped)
+        .overlay {
+            if agents.pages.isEmpty { ContentUnavailableView("Add an agent first", systemImage: "waveform.path.ecg") }
+        }
+    }
+
+    @ViewBuilder
+    private func row(_ page: AgentPage) -> some View {
+        let settings = agents.configuration.homes.first { $0.id == page.id }?.heartbeat ?? HeartbeatSettings()
+        let state = heartbeats.states[page.id] ?? .off
+        Toggle(isOn: change(page.id, settings.isOn, \.isOn)) {
+            Text(page.label.title)
+            Text(state.line)
+        }
+        if settings.isOn {
+            Picker("Run with", selection: change(page.id, settings.engine, \.engine)) {
+                ForEach(HeartbeatSettings.Engine.allCases, id: \.self) { Text($0.title).tag($0) }
+            }
+            Picker("Check for work every", selection: change(page.id, settings.everyMinutes, \.everyMinutes)) {
+                ForEach(HeartbeatSettings.intervals, id: \.self) { Text($0 < 60 ? "\($0) minutes" : "\($0 / 60) hours").tag($0) }
+            }
+            if state.hasSession {
+                HStack {
+                    Button("Show Session") { heartbeats.show(page) }
+                    Button("Restart") { heartbeats.restart(page.id) }
+                }
+            }
+        }
+    }
+
+    private func change<Value>(_ id: AgentHome.ID, _ now: Value, _ path: WritableKeyPath<HeartbeatSettings, Value>) -> Binding<Value> {
+        Binding { now } set: { value in
+            do {
+                try heartbeats.change(id) { $0[keyPath: path] = value }
+                problem = nil
+            } catch {
+                problem = error.localizedDescription
+            }
+        }
+    }
+}
+
+private extension HeartbeatState {
+    var hasSession: Bool { [.starting, .working, .stuck].contains(self) }
+
+    var line: String {
+        switch self {
+        case .off: "Off"
+        case .starting: "Starting…"
+        case .working: "Running"
+        case let .elsewhere(title): "Running in another session, \(title). Type /heartbeat off there and Oppi takes over."
+        case .restarting: "Restarting…"
+        case .stuck: "Not beating. Show the session to see why."
+        }
+    }
+}
