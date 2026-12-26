@@ -30,6 +30,8 @@ xcodebuild -exportArchive -archivePath "$build/Oppi.xcarchive" -exportPath "$bui
   -exportOptionsPlist "$build/export.plist" -allowProvisioningUpdates -quiet
 app="$build/export/Oppi.app"
 version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+# The key every installed copy trusts. A new one has to be put in here too, on purpose.
+[[ $(plutil -extract SUPublicEDKey raw "$app/Contents/Info.plist") == JcSIcbTGM+Hs0pUU67v9ji+ugrXIw0Q+4eQeTdtN62A= ]] || { echo "The update key changed: installed copies would refuse this for 20 days." >&2; exit 1 }
 
 mkdir -p "$repo/dist"
 rm -f "$image" "$feed"
@@ -38,6 +40,8 @@ codesign --sign "Developer ID Application" --timestamp "$image"
 xcrun notarytool submit "$image" --keychain-profile oppi --wait
 # Fails when Apple turned the image down, so nothing after it runs.
 xcrun stapler staple "$image"
+# The build read the files here, so they must still be the ones that commit holds.
+[[ $(git -C "$repo" rev-parse HEAD) == $commit && -z $(git -C "$repo" status --porcelain) ]] || { echo "Files changed during the build. Run it again." >&2; exit 1 }
 
 mkdir "$build/feed"
 cp "$image" "$build/feed"
