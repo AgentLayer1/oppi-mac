@@ -26,6 +26,8 @@ struct HeartbeatRecord: Equatable, Sendable {
         let token: String
         let title: String
         let beatAt: String
+        /// Minutes between two looks for work.
+        let every: Int?
 
         /// The plugin starts a runner's token with the id of the session that took it, and keeps it through a `/clear`.
         func isHeld(by session: String) -> Bool { token.hasPrefix(session) }
@@ -67,40 +69,58 @@ enum HeartbeatState: Equatable, Sendable {
     /// Another session of the operator's holds it, by its title.
     case elsewhere(String)
     case restarting
+    /// Several tries in a row went wrong, and why the last one did. It keeps trying.
+    case failing(String)
     /// Its session is open but not beating.
     case stuck
+
+    var needsLook: Bool {
+        if case .failing = self { true } else { self == .stuck }
+    }
 }
 
 /// The one rule that keeps a heartbeat up: what the operator wants against what is there, looked at afresh each time.
+/// Every duration counts awake time, so a sleeping Mac uses none of it.
 struct HeartbeatRule {
-    enum Step: Equatable { case none, start, stop }
+    /// Retime tells the open session its new interval.
+    enum Step: Equatable { case none, start, stop, retime }
 
-    /// A session gets this long to start beating, or to beat again. Counted awake, so a sleeping Mac uses none of it.
+    /// A session gets this long to start beating, or to beat again.
     static let patience: TimeInterval = 4 * 60
+    /// A runner beats every minute, so after a sleep its lock looks dead until the next one.
+    static let beatGap: TimeInterval = 90
 
     var isOn: Bool
+    var everyMinutes = 55
     /// The session this app has open, if any.
     var session: String?
     /// The last one it opened, whose lock can outlive it by a few minutes.
     var lastSession: String?
     var record: HeartbeatRecord
-    /// Awake seconds since the open session started, or last beat.
+    /// Since the open session started, or last worked.
     var quietFor: TimeInterval = 0
-    /// Sessions that ended on their own since one last worked, and awake seconds since the latest did.
+    /// Since anyone's beat was last seen fresh.
+    var sinceBeat: TimeInterval = .infinity
+    /// Tries that went wrong since one last worked, why the latest did, and how long ago.
     var failures = 0
+    var problem = ""
     var endedAgo: TimeInterval = .infinity
 
     func step(at now: Date) -> (Step, HeartbeatState) {
         guard isOn else { return (session == nil ? .none : .stop, .off) }
         let isBeating = record.hasBeat(at: now)
+        let isFailing = failures >= 3
         if let session {
-            if isBeating, record.lock?.isHeld(by: session) == true, record.hasTicked(at: now) { return (.none, .working) }
-            return (.none, quietFor < Self.patience ? .starting : .stuck)
+            if isBeating, let lock = record.lock, lock.isHeld(by: session), record.hasTicked(at: now) {
+                return (lock.every == nil || lock.every == everyMinutes ? .none : .retime, .working)
+            }
+            return (.none, quietFor >= Self.patience ? .stuck : isFailing ? .failing(problem) : .starting)
         }
-        if isBeating, let lock = record.lock {
+        if let lock = record.lock, isBeating || sinceBeat < Self.beatGap {
             return (.none, lastSession.map(lock.isHeld) == true ? .restarting : .elsewhere(lock.title))
         }
         let wait = failures == 0 ? 0 : min(5 * pow(2, Double(failures - 1)), 300)
-        return endedAgo < wait ? (.none, .restarting) : (.start, .starting)
+        let isResting = endedAgo < wait
+        return (isResting ? .none : .start, isFailing ? .failing(problem) : isResting ? .restarting : .starting)
     }
 }

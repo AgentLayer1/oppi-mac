@@ -20,9 +20,9 @@ struct AgentSettings: View {
         VStack(spacing: 0) {
             List {
                 ForEach(agents.pages) { page in
-                    AgentRow(page: page) { attempt { try agents.remove(page.id) } }
+                    AgentRow(page: page) { agents.remove(page.id) }
                 }
-                .onMove { source, destination in attempt { try agents.move(from: source, to: destination) } }
+                .onMove(perform: agents.move)
             }
             .listStyle(.inset)
             .overlay {
@@ -83,10 +83,6 @@ struct AgentSettings: View {
             }
         }
     }
-
-    private func attempt(_ work: () throws -> Void) {
-        do { try work() } catch { problem = error.localizedDescription }
-    }
 }
 
 private struct AgentRow: View {
@@ -120,7 +116,7 @@ struct WorkstationSettings: View {
     var body: some View {
         Form {
             Section {
-                Picker("Open sessions in", selection: Binding { agents.configuration.workstation } set: { try? agents.choose($0) }) {
+                Picker("Open sessions in", selection: Binding { agents.configuration.workstation } set: { agents.choose($0) }) {
                     ForEach(WorkstationName.allCases, id: \.self) { Text($0.title).tag($0) }
                 }
             } footer: {
@@ -174,6 +170,7 @@ struct GeneralSettings: View {
     @State private var login = SMAppService.mainApp.status
     @State private var isChoosing = false
     @State private var problem: String?
+    @State private var newer: URL?
 
     var body: some View {
         Form {
@@ -190,7 +187,7 @@ struct GeneralSettings: View {
                     Text(agents.configuration.pluginFolder?.tilde ?? "Not chosen yet")
                     Button("Choose…") { isChoosing = true }
                 }
-                if let newer = agents.newerPlugin {
+                if let newer {
                     LabeledContent("Your agents run \(newer.tilde)") {
                         Button("Use It") { attempt { try agents.choosePlugin(newer) } }
                     }
@@ -200,7 +197,10 @@ struct GeneralSettings: View {
             }
         }
         .formStyle(.grouped)
-        .onAppear { login = SMAppService.mainApp.status }
+        .onAppear {
+            login = SMAppService.mainApp.status
+            newer = agents.newerPlugin
+        }
         .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.folder]) { result in
             attempt { try agents.choosePlugin(result.get()) }
         }
@@ -210,6 +210,7 @@ struct GeneralSettings: View {
         do {
             try work()
             problem = nil
+            newer = agents.newerPlugin
         } catch {
             problem = error.localizedDescription
         }

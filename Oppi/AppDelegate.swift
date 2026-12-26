@@ -44,7 +44,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     private func agreesToStop(_ homes: [AgentHome]) -> Bool {
-        let names = homes.map { AgentLabel.read(for: $0).name }.formatted(.list(type: .and))
+        let names = homes.map { AgentLabel.read(for: $0).name }.sorted().formatted(.list(type: .and))
         let alert = NSAlert()
         alert.messageText = "Quit and stop \(names)'s heartbeat?"
         alert.informativeText = "Scheduled jobs won't run until Oppi is open again."

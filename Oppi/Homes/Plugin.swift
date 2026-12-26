@@ -87,6 +87,9 @@ struct Plugin: Sendable {
     var version: Date? { folder.appending(path: ".claude-plugin/plugin.json").modified }
 
     static func validate(_ folder: URL) throws {
+        guard FileManager.default.fileExists(atPath: folder.path) else {
+            throw Refusal("The plugin's folder is gone: \(folder.tilde). If the plugin was updated, run its upgrade in your agent first. Then choose the folder in Settings, General.")
+        }
         struct Manifest: Decodable { let name: String }
         let manifest = try? JSONDecoder().decode(Manifest.self, from: Data(contentsOf: folder.appending(path: ".claude-plugin/plugin.json")))
         guard manifest?.name == "agentlayer" else { throw Refusal("\(folder.path) isn't the agentlayer plugin.") }

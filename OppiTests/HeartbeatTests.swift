@@ -5,10 +5,10 @@ import Testing
 struct HeartbeatTests {
     private static let now = Date(timeIntervalSince1970: 1_800_000_000)
 
-    private func record(by token: String?, beat: TimeInterval = 30, tick: TimeInterval = 60) -> HeartbeatRecord {
+    private func record(by token: String?, beat: TimeInterval = 30, tick: TimeInterval = 60, every: Int = 55) -> HeartbeatRecord {
         let format = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
         return HeartbeatRecord(
-            lock: token.map { .init(token: "\($0)@abc", title: "Ada · 1234", beatAt: Self.now.addingTimeInterval(-beat).formatted(format)) },
+            lock: token.map { .init(token: "\($0)@abc", title: "Ada · 1234", beatAt: Self.now.addingTimeInterval(-beat).formatted(format), every: every) },
             tickedAt: Self.now.addingTimeInterval(-tick)
         )
     }
@@ -27,11 +27,14 @@ struct HeartbeatTests {
         looks(.init(isOn: true, record: record(by: nil)), .start, .starting, "no lock")
         looks(.init(isOn: true, record: record(by: "theirs", beat: 200)), .start, .starting, "a lock whose beat stopped")
         looks(.init(isOn: true, record: record(by: "theirs")), .none, .elsewhere("Ada · 1234"), "running in a terminal")
+        looks(.init(isOn: true, record: record(by: "theirs", beat: 9000), sinceBeat: 89), .none, .elsewhere("Ada · 1234"), "the Mac just woke, and the terminal's next beat isn't due yet")
+        looks(.init(isOn: true, record: record(by: "theirs", beat: 9000), sinceBeat: 91), .start, .starting, "it never came")
         looks(.init(isOn: true, lastSession: "mine", record: record(by: "mine")), .none, .restarting, "its own, killed with a fresh lock left behind")
     }
 
     @Test func aSessionWorksOnlyWhileItBeatsAndTicks() {
         looks(.init(isOn: true, session: "mine", record: record(by: "mine"), quietFor: 999), .none, .working, "both fresh")
+        looks(.init(isOn: true, everyMinutes: 15, session: "mine", record: record(by: "mine")), .retime, .working, "its interval changed in Settings")
         looks(.init(isOn: true, session: "mine", record: record(by: "mine", tick: 500), quietFor: 60), .none, .starting, "beating, its ticks failing")
         looks(.init(isOn: true, session: "mine", record: record(by: "mine", tick: 500), quietFor: 241), .none, .stuck, "for too long")
         looks(.init(isOn: true, session: "mine", record: record(by: nil), quietFor: 241), .none, .stuck, "turned off by hand in its window")
@@ -40,13 +43,13 @@ struct HeartbeatTests {
 
     @Test func oneThatKeepsEndingWaitsLongerEachTimeAndNeverOverFiveMinutes() {
         func after(_ failures: Int, _ ago: TimeInterval) -> HeartbeatRule {
-            .init(isOn: true, record: record(by: nil), failures: failures, endedAgo: ago)
+            .init(isOn: true, record: record(by: nil), failures: failures, problem: "claude isn't installed", endedAgo: ago)
         }
         looks(after(1, 4), .none, .restarting, "the first, too soon")
         looks(after(1, 5), .start, .starting, "the first")
-        looks(after(3, 19), .none, .restarting, "the third, too soon")
-        looks(after(3, 20), .start, .starting, "the third")
-        looks(after(40, 301), .start, .starting, "however many")
+        looks(after(3, 19), .none, .failing("claude isn't installed"), "the third, too soon, now with why")
+        looks(after(3, 20), .start, .failing("claude isn't installed"), "the third")
+        looks(after(40, 301), .start, .failing("claude isn't installed"), "however many")
     }
 
     @Test func readsWhatThePluginWritesAndNothingFromAnythingElse() throws {

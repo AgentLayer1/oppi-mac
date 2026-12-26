@@ -10,17 +10,29 @@ final class Heartbeats {
     @ObservationIgnored private let agents: Agents
     @ObservationIgnored private var kept: [AgentHome.ID: Kept] = [:]
     @ObservationIgnored private var resting: Task<Void, any Error>?
+    /// Something changed since the last look began, so the next one doesn't wait.
+    @ObservationIgnored private var isDue = false
     @ObservationIgnored private var isEnding = false
     /// Keeps macOS from slowing the app, and the sessions it holds, while any heartbeat is on.
     @ObservationIgnored private var activity: (any NSObjectProtocol)?
 
+    /// Every time here is awake time, which stands still while the Mac sleeps.
     private struct Kept {
         var session: HeartbeatSession?
         var lastSession: String?
         var failures = 0
-        /// Awake time, which stands still while the Mac sleeps.
-        var quietSince = ProcessInfo.processInfo.systemUptime
+        /// Why the last try failed.
+        var problem = ""
+        var workedAt = ProcessInfo.processInfo.systemUptime
+        var beatAt = ProcessInfo.processInfo.systemUptime
         var endedAt = -TimeInterval.infinity
+
+        mutating func fail(_ why: String) {
+            session = nil
+            failures += 1
+            problem = why
+            endedAt = ProcessInfo.processInfo.systemUptime
+        }
     }
 
     init(agents: Agents, states: [AgentHome.ID: HeartbeatState] = [:]) {
@@ -28,14 +40,18 @@ final class Heartbeats {
         self.states = states
     }
 
-    /// The agents whose heartbeat needs the operator to look.
-    var needsLook: Bool { states.values.contains(.stuck) }
-    var running: [AgentHome] { agents.configuration.homes.filter { kept[$0.id]?.session != nil } }
+    /// Whether any heartbeat needs the operator to look.
+    var needsLook: Bool { states.values.contains(where: \.needsLook) }
+    /// The agents with a session open, one just removed from Settings included.
+    var running: [AgentHome] { kept.values.compactMap(\.session?.home) }
 
     func start() {
+        watchSettings()
         Task {
             while !isEnding {
+                isDue = false
                 await look()
+                guard !isDue else { continue }
                 let rest = Task { try await Task.sleep(for: .seconds(30), tolerance: .seconds(10)) }
                 resting = rest
                 _ = await rest.result
@@ -43,17 +59,12 @@ final class Heartbeats {
         }
     }
 
-    func change(_ id: AgentHome.ID, _ edit: (inout HeartbeatSettings) -> Void) throws {
-        try agents.changeHeartbeat(of: id, edit)
-        resting?.cancel()
-    }
-
     /// Ends the session, and lets the rule open a fresh one.
     func restart(_ id: AgentHome.ID) {
         Task {
             await kept[id]?.session?.end()
             kept[id]?.failures = 0
-            resting?.cancel()
+            wake()
         }
     }
 
@@ -64,7 +75,7 @@ final class Heartbeats {
     /// Turns every heartbeat this app runs off, all at once.
     func endAll() async {
         isEnding = true
-        resting?.cancel()
+        wake()
         await withTaskGroup { group in
             for session in kept.values.compactMap(\.session) {
                 group.addTask { await session.end() }
@@ -72,74 +83,93 @@ final class Heartbeats {
         }
     }
 
+    private func wake() {
+        isDue = true
+        resting?.cancel()
+    }
+
+    private func watchSettings() {
+        withObservationTracking { _ = agents.configuration } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.wake()
+                self?.watchSettings()
+            }
+        }
+    }
+
+    /// The home as it is wanted now. A look takes a while, and Settings can change under it.
+    private func wanted(_ id: AgentHome.ID) -> AgentHome? {
+        agents.configuration.homes.first { $0.id == id }
+    }
+
     private func look() async {
-        let homes = agents.configuration.homes
-        for id in kept.keys where !homes.contains(where: { $0.id == id }) {
+        for id in kept.keys where wanted(id) == nil {
             await kept[id]?.session?.end()
             kept[id] = nil
             states[id] = nil
         }
-        for home in homes where !isEnding {
-            await look(at: home)
+        for id in agents.configuration.homes.map(\.id) where !isEnding {
+            if let home = wanted(id) { await look(at: home) }
         }
-        keepAwake(homes.contains { $0.heartbeat?.isOn == true })
+        keepAwake(agents.configuration.homes.contains { $0.heartbeat?.isOn == true })
     }
 
     private func look(at home: AgentHome) async {
         let settings = home.heartbeat ?? HeartbeatSettings()
-        let mine = kept[home.id] ?? Kept()
+        let record = HeartbeatRecord.read(home)
         let uptime = ProcessInfo.processInfo.systemUptime
+        var mine = kept[home.id] ?? Kept()
+        if record.hasBeat(at: .now) { mine.beatAt = uptime }
         let rule = HeartbeatRule(
             isOn: settings.isOn,
+            everyMinutes: settings.everyMinutes,
             session: mine.session?.id,
             lastSession: mine.lastSession,
-            record: .read(home),
-            quietFor: uptime - mine.quietSince,
+            record: record,
+            quietFor: uptime - mine.workedAt,
+            sinceBeat: uptime - mine.beatAt,
             failures: mine.failures,
+            problem: mine.problem,
             endedAgo: uptime - mine.endedAt
         )
         let (step, state) = rule.step(at: .now)
-        if states[home.id] != state { states[home.id] = state }
         if state == .working {
-            kept[home.id]?.quietSince = uptime
-            kept[home.id]?.failures = 0
+            mine.workedAt = uptime
+            mine.failures = 0
         }
+        kept[home.id] = mine
+        if states[home.id] != state { states[home.id] = state }
         switch step {
-        case .none: break
-        case .start: await open(home, settings)
-        case .stop: await mine.session?.end()
+        case .none:
+            break
+        case .start:
+            await open(home, settings)
+        case .stop:
+            await mine.session?.end()
+            kept[home.id]?.failures = 0
+        case .retime:
+            await mine.session?.check(every: settings.everyMinutes)
         }
     }
 
     private func open(_ home: AgentHome, _ settings: HeartbeatSettings) async {
-        guard let plugin = try? await agents.plugin(), let launcher = try? await plugin.check(home) else {
-            states[home.id] = .restarting
-            return
+        do {
+            let plugin = try await agents.plugin()
+            let launcher = try await plugin.check(home)
+            guard !isEnding, wanted(home.id)?.heartbeat == home.heartbeat, kept[home.id]?.session == nil else { return }
+            let id = UUID().uuidString.lowercased()
+            let command = HeartbeatSession.command(settings, launcher: launcher, id: id)
+            let session = HeartbeatSession(home: home, id: id, command: command, environment: plugin.environment(for: home)) { [weak self] in
+                self?.kept[home.id]?.fail("Its session keeps ending. Check that \(launcher) starts in a terminal, in the agent's folder.")
+                self?.wake()
+            }
+            guard session.isRunning else { throw Refusal("macOS didn't open a terminal for it.") }
+            kept[home.id]?.session = session
+            kept[home.id]?.lastSession = id
+            kept[home.id]?.workedAt = ProcessInfo.processInfo.systemUptime
+        } catch {
+            kept[home.id]?.fail(error.localizedDescription)
         }
-        guard !isEnding, kept[home.id]?.session == nil else { return }
-        let id = UUID().uuidString.lowercased()
-        let command = HeartbeatSession.command(settings, launcher: launcher, id: id)
-        let session = HeartbeatSession(home: home, id: id, command: command, environment: plugin.environment(for: home)) { [weak self] in
-            self?.ended(home.id)
-        }
-        var mine = kept[home.id] ?? Kept()
-        mine.session = session.isRunning ? session : nil
-        mine.lastSession = id
-        if !session.isRunning {
-            mine.failures += 1
-            mine.endedAt = ProcessInfo.processInfo.systemUptime
-        }
-        mine.quietSince = ProcessInfo.processInfo.systemUptime
-        kept[home.id] = mine
-    }
-
-    private func ended(_ id: AgentHome.ID) {
-        guard var mine = kept[id] else { return }
-        mine.session = nil
-        mine.failures += 1
-        mine.endedAt = ProcessInfo.processInfo.systemUptime
-        kept[id] = mine
-        resting?.cancel()
     }
 
     private func keepAwake(_ isOn: Bool) {

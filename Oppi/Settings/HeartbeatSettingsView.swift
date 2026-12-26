@@ -3,7 +3,6 @@ import SwiftUI
 struct HeartbeatSettingsView: View {
     let agents: Agents
     let heartbeats: Heartbeats
-    @State private var problem: String?
 
     var body: some View {
         Form {
@@ -13,7 +12,7 @@ struct HeartbeatSettingsView: View {
                 }
             }
             Section {} footer: {
-                Text(problem ?? "A heartbeat runs the agent's jobs in a Claude session of its own, on the account you're signed in with. It stops when Oppi quits.")
+                Text("A heartbeat runs the agent's jobs in a Claude session of its own, on the account you're signed in with. It stops when Oppi quits.")
             }
         }
         .formStyle(.grouped)
@@ -47,14 +46,7 @@ struct HeartbeatSettingsView: View {
     }
 
     private func change<Value>(_ id: AgentHome.ID, _ now: Value, _ path: WritableKeyPath<HeartbeatSettings, Value>) -> Binding<Value> {
-        Binding { now } set: { value in
-            do {
-                try heartbeats.change(id) { $0[keyPath: path] = value }
-                problem = nil
-            } catch {
-                problem = error.localizedDescription
-            }
-        }
+        Binding { now } set: { value in agents.changeHeartbeat(of: id) { $0[keyPath: path] = value } }
     }
 }
 
@@ -68,6 +60,7 @@ private extension HeartbeatState {
         case .working: "Running"
         case let .elsewhere(title): "Running in another session, \(title). Type /heartbeat off there and Oppi takes over."
         case .restarting: "Restarting…"
+        case let .failing(why): "Can't start, and still trying. \(why)"
         case .stuck: "Not beating. Show the session to see why."
         }
     }

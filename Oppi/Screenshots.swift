@@ -54,7 +54,7 @@
             let homes = ["Oppi", "Nova", "Scout"].enumerated().map { index, name in
                 AgentHome(id: UUID(), folder: agentsFolder.appending(path: name), heartbeat: HeartbeatSettings(isOn: index < 2))
             }
-            try Configuration(homes: homes, pluginFolder: plugin).save(to: defaults)
+            Configuration(homes: homes, pluginFolder: plugin).save(to: defaults)
             defaults.set(Self.height, forKey: PanelController.heightKey)
 
             let agents = Agents(defaults: defaults)

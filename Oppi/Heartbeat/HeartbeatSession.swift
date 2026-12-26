@@ -6,8 +6,9 @@ import SwiftTerm
 final class HeartbeatSession: NSObject, @preconcurrency LocalProcessTerminalViewDelegate {
     let id: String
     private(set) var isRunning = false
-    private let home: AgentHome
+    let home: AgentHome
     private let terminal = LocalProcessTerminalView(frame: NSRect(x: 0, y: 0, width: 860, height: 560))
+    private let output: OutputGuard
     private let ended: () -> Void
     private var window: NSWindow?
 
@@ -15,8 +16,10 @@ final class HeartbeatSession: NSObject, @preconcurrency LocalProcessTerminalView
         self.home = home
         self.id = id
         self.ended = ended
+        output = OutputGuard(terminal)
         super.init()
         terminal.processDelegate = self
+        terminal.terminalDelegate = output
         terminal.startProcess(
             executable: "/bin/zsh",
             args: ["-ilc", command],
@@ -49,10 +52,17 @@ final class HeartbeatSession: NSObject, @preconcurrency LocalProcessTerminalView
         window?.makeKeyAndOrderFront(nil)
     }
 
+    func check(every minutes: Int) async {
+        await say("/heartbeat \(minutes)m")
+    }
+
     /// Turns the heartbeat off the way the operator would, so its work is recorded and its lock let go, then ends the
     /// session. Whatever is left after 15 seconds is ended with it.
     func end() async {
         guard isRunning else { return }
+        // Closes any question it is showing, which the Return below would otherwise answer.
+        terminal.send(txt: "\u{1B}")
+        try? await Task.sleep(for: .milliseconds(300))
         await say("/heartbeat off")
         await wait(upTo: 10) { [home, id] in HeartbeatRecord.read(home).lock?.isHeld(by: id) != true }
         await say("/exit")
@@ -99,4 +109,30 @@ final class HeartbeatSession: NSObject, @preconcurrency LocalProcessTerminalView
     func sizeChanged(source _: LocalProcessTerminalView, newCols _: Int, newRows _: Int) {}
     func setTerminalTitle(source _: LocalProcessTerminalView, title _: String) {}
     func hostCurrentDirectoryUpdate(source _: TerminalView, directory _: String?) {}
+}
+
+/// Stands between what a session prints and the Mac. A program can print links and clipboard writes, so here only a web
+/// link opens, on a click, and nothing reaches the clipboard but what the operator copies.
+@MainActor
+private final class OutputGuard: @preconcurrency TerminalViewDelegate {
+    private unowned let terminal: LocalProcessTerminalView
+
+    init(_ terminal: LocalProcessTerminalView) {
+        self.terminal = terminal
+    }
+
+    func requestOpenLink(source _: TerminalView, link: String, params _: [String: String]) {
+        if let url = URL(string: link), url.isWeb { NSWorkspace.shared.open(url) }
+    }
+
+    func clipboardCopy(source _: TerminalView, content _: Data) {}
+    func bell(source _: TerminalView) {}
+    func iTermContent(source _: TerminalView, content _: ArraySlice<UInt8>) {}
+
+    func send(source: TerminalView, data: ArraySlice<UInt8>) { terminal.send(source: source, data: data) }
+    func sizeChanged(source: TerminalView, newCols: Int, newRows: Int) { terminal.sizeChanged(source: source, newCols: newCols, newRows: newRows) }
+    func setTerminalTitle(source: TerminalView, title: String) { terminal.setTerminalTitle(source: source, title: title) }
+    func hostCurrentDirectoryUpdate(source: TerminalView, directory: String?) { terminal.hostCurrentDirectoryUpdate(source: source, directory: directory) }
+    func scrolled(source: TerminalView, position: Double) { terminal.scrolled(source: source, position: position) }
+    func rangeChanged(source: TerminalView, startY: Int, endY: Int) { terminal.rangeChanged(source: source, startY: startY, endY: endY) }
 }

@@ -58,9 +58,8 @@ struct CmuxTests {
         func next() -> Int { count += 1; return count }
     }
 
-    @Test func aRefusalSaysHowToLetOppiIn() async throws {
+    @Test(.enabled(if: FileManager.default.isExecutableFile(atPath: Cmux.program), "cmux isn't installed")) func aRefusalSaysHowToLetOppiIn() async throws {
         let cmux = Cmux(run: { _, _ in .refused("Error: ERROR: Access denied - only processes started inside cmux can connect") }, bringForward: {})
-        guard FileManager.default.isExecutableFile(atPath: Cmux.program) else { return }
         guard case let .denied(howToFix) = await cmux.check() else {
             Issue.record("cmux's refusal wasn't recognised")
             return

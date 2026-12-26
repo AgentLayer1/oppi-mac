@@ -64,7 +64,7 @@ final class Agents {
         guard let pluginFolder = pluginFolder ?? configuration.pluginFolder else { throw Refusal("Choose the plugin's folder in Settings.") }
         let home = AgentHome(id: UUID(), folder: folder)
         try await plugin(in: pluginFolder).check(home)
-        try change {
+        change {
             $0.pluginFolder = pluginFolder
             $0.homes.append(home)
         }
@@ -73,8 +73,8 @@ final class Agents {
         resting?.cancel()
     }
 
-    func remove(_ id: AgentHome.ID) throws {
-        try change { $0.homes.removeAll { $0.id == id } }
+    func remove(_ id: AgentHome.ID) {
+        change { $0.homes.removeAll { $0.id == id } }
         if let page = pages.first(where: { $0.id == id }) {
             page.close()
             RexSessions()[page.home] = nil
@@ -82,13 +82,13 @@ final class Agents {
         pages.removeAll { $0.id == id }
     }
 
-    func move(from source: IndexSet, to destination: Int) throws {
-        try change { $0.homes.move(fromOffsets: source, toOffset: destination) }
+    func move(from source: IndexSet, to destination: Int) {
+        change { $0.homes.move(fromOffsets: source, toOffset: destination) }
         pages.move(fromOffsets: source, toOffset: destination)
     }
 
-    func changeHeartbeat(of id: AgentHome.ID, _ edit: (inout HeartbeatSettings) -> Void) throws {
-        try change {
+    func changeHeartbeat(of id: AgentHome.ID, _ edit: (inout HeartbeatSettings) -> Void) {
+        change {
             guard let index = $0.homes.firstIndex(where: { $0.id == id }) else { return }
             var settings = $0.homes[index].heartbeat ?? HeartbeatSettings()
             edit(&settings)
@@ -96,22 +96,20 @@ final class Agents {
         }
     }
 
-    func choose(_ workstation: WorkstationName) throws {
-        try change { $0.workstation = workstation }
+    func choose(_ workstation: WorkstationName) {
+        change { $0.workstation = workstation }
     }
 
     func choosePlugin(_ folder: URL) throws {
         try Plugin.validate(folder)
-        try change { $0.pluginFolder = folder }
+        change { $0.pluginFolder = folder }
         pages.forEach { $0.reload() }
         resting?.cancel()
     }
 
-    private func change(_ edit: (inout Configuration) -> Void) throws {
-        var next = configuration
-        edit(&next)
-        try next.save(to: defaults)
-        configuration = next
+    private func change(_ edit: (inout Configuration) -> Void) {
+        edit(&configuration)
+        configuration.save(to: defaults)
     }
 
     /// The plugin the first agent runs, when it isn't the one in use: a marketplace update puts each version in a new folder.

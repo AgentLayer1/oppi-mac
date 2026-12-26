@@ -42,7 +42,7 @@
 
 ## Get started
 
-You need macOS 26, [Xcode 27.3](https://developer.apple.com/xcode/) or later to build it, and an [AgentLayer agent](https://agentlayer.one/docs/getting-started/quickstart) already set up.
+You need macOS 26, [Xcode 27.3](https://developer.apple.com/xcode/) or later to build it, and an [AgentLayer agent](https://agentlayer.one/docs/getting-started/quickstart) already set up, on a version of the plugin newer than 1.7.0. Oppi uses `zsh` to start things, so `bun` and `claude` must work in a `zsh` terminal.
 
 ```bash
 git clone https://github.com/AgentLayer1/oppi-mac.git
@@ -68,7 +68,7 @@ An agent's scheduled jobs need something awake to run them. Oppi opens an ordina
 
 - **It's your subscription.** The session signs in the way your own sessions do. An API key left in your shell profile is dropped first, so it can't bill you by the token.
 - **Only one at a time.** If you already run `/heartbeat` in a terminal, Oppi leaves it alone and says which session has it.
-- **It looks after itself.** A session that ends is started again, and one that stops responding is marked on the icon.
+- **It looks after itself.** A session that ends is started again. One that stops responding, or can't start, is marked on the icon, and Settings says why.
 - **Quitting turns it off.** Oppi asks first, then ends each session properly.
 
 ## How it fits together
@@ -84,7 +84,7 @@ flowchart LR
 
 **The plugin decides, the app shows and opens.** Oppi has no rules of its own about tasks, jobs or messages, so everything works without it and nothing is stored twice.
 
-An agent can write anything in its own folder, and the app is built around that. Nothing in the folder ever runs as code here: the page comes from the plugin, the agent's data goes in only as values, the page has no network access, and only documents in the agent's folder open, in your default apps.
+An agent can write anything in its own folder, and the app is built around that. Nothing in the folder ever runs as code here: the page comes from the plugin, the agent's data goes in only as values, the page has no network access, and of the files only documents in the agent's folder open, in your default apps. A web link or an HTML report you click opens in your browser, where a report's own scripts run as any page's do.
 
 ## Contributing
 

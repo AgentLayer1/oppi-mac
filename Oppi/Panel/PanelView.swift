@@ -15,7 +15,7 @@ struct PanelView: View {
         // The page runs to the top and keeps clear of the header itself, so the two share one background.
         ZStack(alignment: .top) {
             if let page = agents.current {
-                PageView(page: page)
+                PageView(page: page, openSettings: openSettings)
             } else {
                 ContentUnavailableView {
                     Label("No agents yet", systemImage: "person.crop.circle.badge.plus")
@@ -107,16 +107,20 @@ private struct AgentTab: View {
 
 private struct PageView: View {
     let page: AgentPage
+    let openSettings: () -> Void
 
     var body: some View {
         WebView(view: page.view)
             .overlay(alignment: .bottom) {
                 if let problem = page.problem {
-                    Label(problem, systemImage: "exclamationmark.triangle")
-                        .font(.callout)
-                        .padding(10)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .background(.regularMaterial)
+                    HStack {
+                        Label(problem, systemImage: "exclamationmark.triangle")
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                        Button("Settings…", action: openSettings)
+                    }
+                    .font(.callout)
+                    .padding(10)
+                    .background(.regularMaterial)
                 }
             }
     }

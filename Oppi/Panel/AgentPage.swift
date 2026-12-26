@@ -162,7 +162,7 @@ extension AgentPage: WKNavigationDelegate, WKUIDelegate {
 
     /// A web link opens in the operator's browser. WebKit asks only after a real click.
     func webView(_: WKWebView, createWebViewWith _: WKWebViewConfiguration, for action: WKNavigationAction, windowFeatures _: WKWindowFeatures) -> WKWebView? {
-        if let url = action.request.url, ["https", "http"].contains(url.scheme) {
+        if let url = action.request.url, url.isWeb {
             NSWorkspace.shared.open(url)
         }
         return nil
@@ -170,6 +170,8 @@ extension AgentPage: WKNavigationDelegate, WKUIDelegate {
 }
 
 extension URL {
+    var isWeb: Bool { ["https", "http"].contains(scheme?.lowercased()) }
+
     /// When the file last changed, read from disk each time: a URL keeps the first answer it got.
     var modified: Date? {
         (try? FileManager.default.attributesOfItem(atPath: path))?[.modificationDate] as? Date

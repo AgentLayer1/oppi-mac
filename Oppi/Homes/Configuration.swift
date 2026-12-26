@@ -18,8 +18,9 @@ struct Configuration: Codable, Equatable, Sendable {
         defaults.data(forKey: key).flatMap { try? JSONDecoder().decode(Configuration.self, from: $0) } ?? Configuration()
     }
 
-    func save(to defaults: UserDefaults = .standard) throws {
-        defaults.set(try JSONEncoder().encode(self), forKey: Self.key)
+    func save(to defaults: UserDefaults = .standard) {
+        // Plain values, which always encode.
+        if let data = try? JSONEncoder().encode(self) { defaults.set(data, forKey: Self.key) }
     }
 
     /// The home the operator added at `path`, whichever way it is spelled.
