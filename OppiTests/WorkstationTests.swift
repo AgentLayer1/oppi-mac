@@ -113,7 +113,7 @@ struct RexTests {
         #expect(made.count == 1)
         #expect(made.first?.prefix(3) == ["--autostart=false", "new", "⚙️ Ada"])
         #expect(made.first?.contains(fixture.home.folder.path) == true)
-        #expect(try made.first?.suffix(3).prefix(2) == ["/bin/zsh", "-ilc"])
+        #expect(made.first?.suffix(3).prefix(2) == ["/bin/zsh", "-ilc"])
         #expect(shown == ["rex://session/session:new"])
     }
 
