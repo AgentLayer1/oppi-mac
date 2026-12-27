@@ -15,7 +15,7 @@ See what they did, what they need from you, and what comes next.
   <img src="https://img.shields.io/badge/Swift-6-F05138.svg" alt="Swift 6"/>
 </p>
 
-**[Download](https://github.com/AgentLayer1/oppi-mac/releases/latest/download/Oppi.dmg)** · **[Get started](#get-started)** · **[Read the docs](https://agentlayer.one/docs/workstation/mac-app)** · **[Meet Oppi](https://agentlayer.one/oppi)**
+**Download coming soon** · **[Get started](#get-started)** · **[Read the docs](https://agentlayer.one/docs/workstation/mac-app)** · **[Meet Oppi](https://agentlayer.one/oppi)**
 
 <br />
 
@@ -49,8 +49,7 @@ Oppi is the Mac app for it. It sits in your menu bar, shows what each agent has 
 
 You need a Mac on macOS 26 or later, and [an AgentLayer agent](https://agentlayer.one/docs/getting-started/quickstart) on version 1.8.0 or later of the plugin.
 
-1. **[Download Oppi](https://github.com/AgentLayer1/oppi-mac/releases/latest/download/Oppi.dmg)** and open it.
-2. **Drag Oppi into Applications**, then open it from there.
+**The download is coming soon.** Until then, [build it from source](#contributing): one script puts Oppi in Applications and opens it.
 
 The octopus appears in your menu bar, and Settings opens. Then:
 
