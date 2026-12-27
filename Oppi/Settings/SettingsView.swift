@@ -174,7 +174,7 @@ struct GeneralSettings: View {
     @State private var login = SMAppService.mainApp.status
     @State private var isChoosing = false
     @State private var problem: String?
-    @State private var newer: URL?
+    @State private var other: URL?
 
     var body: some View {
         Form {
@@ -192,9 +192,9 @@ struct GeneralSettings: View {
                     Text(agents.configuration.pluginFolder?.tilde ?? "Not chosen yet")
                     Button("Choose…") { isChoosing = true }
                 }
-                if let newer {
-                    LabeledContent("Your agents run \(newer.tilde)") {
-                        Button("Use It") { attempt { try agents.choosePlugin(newer) } }
+                if let other, let first = agents.pages.first {
+                    LabeledContent("\(first.label.name) runs \(other.tilde)") {
+                        Button("Use It") { attempt { try agents.choosePlugin(other) } }
                     }
                 }
             } footer: {
@@ -204,7 +204,7 @@ struct GeneralSettings: View {
         .formStyle(.grouped)
         .onAppear {
             login = SMAppService.mainApp.status
-            newer = agents.newerPlugin
+            other = agents.firstAgentsPlugin
         }
         .fileImporter(isPresented: $isChoosing, allowedContentTypes: [.folder]) { result in
             attempt { try agents.choosePlugin(result.get()) }
@@ -215,7 +215,7 @@ struct GeneralSettings: View {
         do {
             try work()
             problem = nil
-            newer = agents.newerPlugin
+            other = agents.firstAgentsPlugin
         } catch {
             problem = error.localizedDescription
         }

@@ -124,7 +124,7 @@ final class Agents {
     }
 
     /// The plugin the first agent runs, when it isn't the one in use: a marketplace update puts each version in a new folder.
-    var newerPlugin: URL? {
+    var firstAgentsPlugin: URL? {
         guard let used = configuration.homes.first.flatMap({ Plugin.used(by: $0.folder) }), used.path != configuration.pluginFolder?.path,
               (try? Plugin.validate(used)) != nil
         else { return nil }

@@ -2,7 +2,10 @@ import Foundation
 
 struct Cmux: Workstation {
     static let bundleIdentifier = "com.cmuxterm.app"
-    static let program = "/Applications/cmux.app/Contents/Resources/bin/cmux"
+    /// Wherever the app is: some keep theirs in an Applications folder of their own.
+    static var program: String {
+        (Applications.location(of: bundleIdentifier) ?? URL(filePath: "/Applications/cmux.app")).appending(path: "Contents/Resources/bin/cmux").path
+    }
 
     var run: RunProgram = { try await Subprocess.run($0, $1) }
     var bringForward: @Sendable () async throws -> Void = { try await Applications.launch(bundleIdentifier) }

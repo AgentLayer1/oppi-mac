@@ -97,6 +97,7 @@ struct RexTests {
         #"{"session_id":"session:notes","label":"Ada"},{"session_id":"session:own","label":"⚙️ Ada"}"#,
         #"{"session_id":"session:other","label":"⚙️ Ada notes"},{"session_id":"session:own","label":"\u2699 ada"}"#,
         #"{"session_id":"session:bare"},{"session_id":"session:own","label":"Ada"}"#,
+        #"{"session_id":"session:other","label":"⚙️ A da"},{"session_id":"session:own","label":"⚙Ada"}"#,
     ])
     func opensATabInTheSessionNamedForTheAgent(_ sessions: String) async throws {
         let fixture = try ada()
@@ -115,6 +116,14 @@ struct RexTests {
         #expect(made.first?.contains(fixture.home.folder.path) == true)
         #expect(made.first?.suffix(3).prefix(2) == ["/bin/zsh", "-ilc"])
         #expect(shown == ["rex://session/session:new"])
+    }
+
+    @Test func aNameTooLongForALabelIsFoundAgainUnderTheOneItGot() async throws {
+        let fixture = try Fixture()
+        try fixture.write(".state/cache/sidebar/data.json", #"{"name":"\#(String(repeating: "a", count: 40))","emoji":"⚙️"}"#)
+        let label = try #require(await opened("", by: fixture).made.first?[2])
+        let (made, _) = try await opened(#"{"session_id":"session:own","label":"\#(label)"}"#, by: fixture)
+        #expect(made.first?.prefix(4) == ["--autostart=false", "run", "-s", "session:own"])
     }
 
     @Test func aClosedRexIsGivenAMomentToAnswer() async throws {

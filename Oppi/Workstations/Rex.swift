@@ -2,7 +2,10 @@ import Foundation
 
 struct Rex: Workstation {
     static let bundleIdentifier = "com.superlogical.rex"
-    static let program = "/Applications/Rex.app/Contents/Helpers/Rex Server.rex/Contents/MacOS/rex"
+    /// Wherever the app is: some keep theirs in an Applications folder of their own.
+    static var program: String {
+        (Applications.location(of: bundleIdentifier) ?? URL(filePath: "/Applications/Rex.app")).appending(path: "Contents/Helpers/Rex Server.rex/Contents/MacOS/rex").path
+    }
 
     var run: RunProgram = { try await Subprocess.run($0, $1) }
     var open: @Sendable (URL) async throws -> Void = { try await Applications.open($0) }
@@ -32,14 +35,17 @@ struct Rex: Workstation {
         let label = AgentLabel.read(for: launch.home)
         // `agent` is a function in the operator's shell profile, so it takes an interactive login shell to find it.
         let shell = ["-c", launch.home.folder.path, "--json", "--", "/bin/zsh", "-ilc", launch.command]
+        let made = AgentLabel(name: label.title).argument
         let open = try await sessions()
-        // With its emoji first: the name alone could be a session about something else.
-        if let own = open.first(where: { $0.isNamed(label.title) }) ?? open.first(where: { $0.isNamed(label.name) }) {
+        // With its emoji first, as Oppi names one or as a person might type it: the name alone could be a session about
+        // something else.
+        let names = [label.title, made, (label.emoji ?? "") + label.name, label.name]
+        if let own = names.lazy.compactMap({ name in open.first { $0.isNamed(name) } }).first {
             _ = try await rex(["run", "-s", own.id, "--label", launch.title] + shell)
             return own.id
         }
-        let made = try await rex(["new", AgentLabel(name: label.title).argument, "--window", launch.title] + shell)
-        return try JSONDecoder().decode(Created.self, from: Data(made.output.utf8)).session
+        let created = try await rex(["new", made, "--window", launch.title] + shell)
+        return try JSONDecoder().decode(Created.self, from: Data(created.output.utf8)).session
     }
 
     // A Rex that was closed takes a moment to answer once it opens, and until then its sessions look gone.
@@ -65,10 +71,12 @@ struct Rex: Workstation {
             case label
         }
 
-        /// Whether the operator would read its label as this name: an emoji typed by hand can differ in a mark nobody sees.
+        /// Whether a person would read its label as this name: letter case and extra spaces don't count, nor the mark
+        /// nobody sees that an emoji can carry.
         func isNamed(_ name: String) -> Bool {
             func plain(_ text: String) -> String {
-                text.lowercased().unicodeScalars.filter { $0 != "\u{FE0F}" && !$0.properties.isWhitespace }.map(String.init).joined()
+                String(String.UnicodeScalarView(text.unicodeScalars.filter { $0 != "\u{FE0F}" }))
+                    .lowercased().split(whereSeparator: \.isWhitespace).joined(separator: " ")
             }
             return label.map(plain) == plain(name)
         }

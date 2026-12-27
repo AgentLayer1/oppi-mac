@@ -157,7 +157,7 @@ final class Calendars {
             let reading = try await source.read(CalendarFile.window(at: now, in: timeZone), ids)
             all = reading.calendars
             if choices(wanted) == choices(asked) {
-                if all.isEmpty { problem = "macOS listed no calendars." }
+                if all.isEmpty { problem = problem ?? "macOS listed no calendars." }
                 asked.forEach { update($0, from: reading, at: now, in: timeZone) }
             } else {
                 tidy()
@@ -166,7 +166,8 @@ final class Calendars {
         } catch {
             // The old file stays, and says how old it is, unless what failed is the permission.
             tidy()
-            if access == .allowed { problem = error.localizedDescription }
+            // A file that couldn't be taken away matters more.
+            if access == .allowed { problem = problem ?? error.localizedDescription }
         }
     }
 

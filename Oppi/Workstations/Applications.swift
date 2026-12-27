@@ -3,9 +3,13 @@ import UniformTypeIdentifiers
 
 /// The other apps on this Mac.
 enum Applications {
+    static func location(of bundleIdentifier: String) -> URL? {
+        NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier)
+    }
+
     /// Opens the app, or brings it to the front.
     static func launch(_ bundleIdentifier: String) async throws {
-        guard let app = NSWorkspace.shared.urlForApplication(withBundleIdentifier: bundleIdentifier) else {
+        guard let app = location(of: bundleIdentifier) else {
             throw Refusal("The terminal chosen in Oppi isn't installed. Choose another in Settings, Workstation.")
         }
         _ = try await NSWorkspace.shared.openApplication(at: app, configuration: .init())
