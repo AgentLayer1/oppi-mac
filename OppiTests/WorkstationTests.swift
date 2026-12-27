@@ -69,38 +69,57 @@ struct CmuxTests {
 }
 
 struct RexTests {
-    @Test func aHomeKeepsItsOwnSessionAndGetsANewOneWhenThatIsGone() async throws {
-        let fixture = try Fixture()
-        let launch = try fixture.launch()
-        let suite = "oppi-tests-\(UUID().uuidString)"
-        let defaults = try #require(UserDefaults(suiteName: suite))
-        defer { defaults.removePersistentDomain(forName: suite) }
-        let links = Links()
-
-        func open(isThere: Bool) async throws -> [[String]] {
-            let calls = Calls { arguments in
-                if arguments.contains("inspect") { return isThere ? .said("{}") : .refused("no such session") }
-                return .said(#"{"session_id":"session:\#(isThere ? "ignored" : "new")","initial_windows":[]}"#)
+    /// What Oppi asks a scripted Rex for, `closedFor` tries before it answers, and the session it then shows.
+    private func opened(_ sessions: String, by fixture: Fixture, closedFor tries: Int = 0) async throws -> (made: [[String]], shown: [String]) {
+        let left = Mutex(tries)
+        let shown = Mutex<[String]>([])
+        let calls = Calls { arguments in
+            guard arguments.contains("ls") else { return .said(#"{"session_id":"session:new","initial_windows":[]}"#) }
+            let isClosed = left.withLock { count in
+                count -= 1
+                return count >= 0
             }
-            _ = try await Rex(run: { await calls.take($1) }, open: { await links.add($0) }, bringForward: {}, sessions: RexSessions(defaults: defaults)).openSession(launch)
-            return await calls.made
+            return isClosed ? .refused("no Rex server is running") : .said(#"{"sessions":[\#(sessions)]}"#)
         }
-
-        let first = try await open(isThere: false)
-        #expect(first.count == 1)
-        #expect(first[0].prefix(3) == ["--autostart=false", "new", fixture.home.folder.lastPathComponent])
-        #expect(first[0].suffix(4) == ["--", "/bin/zsh", "-ilc", launch.command])
-
-        let second = try await open(isThere: true)
-        #expect(second.last?.prefix(4) == ["--autostart=false", "run", "-s", "session:new"])
-
-        _ = try await open(isThere: false)
-        #expect(await links.opened.map(\.absoluteString) == Array(repeating: "rex://session/session:new", count: 3))
+        let launch = try fixture.launch()
+        let rex = Rex(run: { await calls.take($1) }, open: { link in shown.withLock { $0.append(link.absoluteString) } }, bringForward: {})
+        #expect(try await rex.openSession(launch) == "Opened in Rex.")
+        return await (calls.made.filter { !$0.contains("ls") }, shown.withLock { $0 })
     }
 
-    private actor Links {
-        private(set) var opened: [URL] = []
-        func add(_ url: URL) { opened.append(url) }
+    private func ada() throws -> Fixture {
+        let fixture = try Fixture()
+        try fixture.write(".state/cache/sidebar/data.json", #"{"name":"Ada","emoji":"⚙️"}"#)
+        return fixture
+    }
+
+    @Test(arguments: [
+        #"{"session_id":"session:notes","label":"Ada"},{"session_id":"session:own","label":"⚙️ Ada"}"#,
+        #"{"session_id":"session:other","label":"⚙️ Ada notes"},{"session_id":"session:own","label":"\u2699 ada"}"#,
+        #"{"session_id":"session:bare"},{"session_id":"session:own","label":"Ada"}"#,
+    ])
+    func opensATabInTheSessionNamedForTheAgent(_ sessions: String) async throws {
+        let fixture = try ada()
+        let (made, shown) = try await opened(sessions, by: fixture)
+        #expect(made.count == 1)
+        #expect(made.first?.prefix(4) == ["--autostart=false", "run", "-s", "session:own"])
+        #expect(made.first?.contains(fixture.home.folder.path) == true, "the tab starts in the agent's folder")
+        #expect(shown == ["rex://session/session:own"])
+    }
+
+    @Test func makesASessionNamedForTheAgentInItsFolderWhenThereIsNone() async throws {
+        let fixture = try ada()
+        let (made, shown) = try await opened(#"{"session_id":"session:x","label":"Nova"}"#, by: fixture)
+        #expect(made.count == 1)
+        #expect(made.first?.prefix(3) == ["--autostart=false", "new", "⚙️ Ada"])
+        #expect(made.first?.contains(fixture.home.folder.path) == true)
+        #expect(try made.first?.suffix(3).prefix(2) == ["/bin/zsh", "-ilc"])
+        #expect(shown == ["rex://session/session:new"])
+    }
+
+    @Test func aClosedRexIsGivenAMomentToAnswer() async throws {
+        let (made, _) = try await opened(#"{"session_id":"session:own","label":"⚙️ Ada"}"#, by: ada(), closedFor: 3)
+        #expect(made.first?.contains("session:own") == true)
     }
 }
 

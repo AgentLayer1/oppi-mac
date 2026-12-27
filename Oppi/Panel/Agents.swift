@@ -77,7 +77,6 @@ final class Agents {
         change { $0.homes.removeAll { $0.id == id } }
         if let page = pages.first(where: { $0.id == id }) {
             page.close()
-            RexSessions()[page.home] = nil
         }
         pages.removeAll { $0.id == id }
     }
