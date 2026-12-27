@@ -60,7 +60,8 @@ final class Heartbeats {
                 guard !isDue else { continue }
                 // Settings says "Starting" until the next look, so that one comes soon.
                 let isChanging = states.values.contains { [.starting, .restarting].contains($0) }
-                let wait: Duration = isChanging ? .seconds(3) : .seconds(30)
+                // With none on, only a change in Settings gives it work, and that wakes it.
+                let wait: Duration = isChanging ? .seconds(3) : activity == nil ? .seconds(3600) : .seconds(30)
                 let rest = Task { try await Task.sleep(for: wait, tolerance: wait / 3) }
                 resting = rest
                 _ = await rest.result

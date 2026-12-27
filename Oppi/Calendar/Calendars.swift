@@ -157,8 +157,8 @@ final class Calendars {
             let reading = try await source.read(CalendarFile.window(at: now, in: timeZone), ids)
             all = reading.calendars
             if choices(wanted) == choices(asked) {
-                asked.forEach { update($0, from: reading, at: now, in: timeZone) }
                 if all.isEmpty { problem = "macOS listed no calendars." }
+                asked.forEach { update($0, from: reading, at: now, in: timeZone) }
             } else {
                 tidy()
                 isDue = true
@@ -203,8 +203,9 @@ final class Calendars {
     private func remove(from home: AgentHome) {
         unclear[home.id] = nil
         attempt {
-            // A home that isn't there can be on a disk that comes back, so its file is still owed.
-            guard written[home.folder.path] != nil, FileManager.default.fileExists(atPath: home.folder.path) else { return }
+            // A folder that isn't there can come back, on a disk or from a backup, so its file is still owed.
+            let folder = home.calendarFile.deletingLastPathComponent().path
+            guard written[home.folder.path] != nil, FileManager.default.fileExists(atPath: folder) else { return }
             try CalendarFile.remove(from: home)
             written[home.folder.path] = nil
         }

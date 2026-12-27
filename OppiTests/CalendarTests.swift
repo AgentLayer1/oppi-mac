@@ -247,15 +247,16 @@ final class CalendarsTests {
         #expect(file == nil)
     }
 
-    @Test func aHomeOnADiskThatWasAwayLosesItsFileOnceItIsBack() async throws {
+    @Test(arguments: ["", ".state/cache"]) func aFolderThatWasAwayLosesItsFileOnceItIsBack(_ path: String) async throws {
         tick(Self.family)
         await calendars.refresh()
+        let folder = path.isEmpty ? fixture.home.folder : fixture.home.folder.appending(path: path)
         let away = fixture.outside.appending(path: "away")
-        try FileManager.default.moveItem(at: fixture.home.folder, to: away)
+        try FileManager.default.moveItem(at: folder, to: away)
         agents.remove(fixture.home.id)
         await calendars.refresh()
         #expect(calendars.problem == nil)
-        try FileManager.default.moveItem(at: away, to: fixture.home.folder)
+        try FileManager.default.moveItem(at: away, to: folder)
         #expect(file != nil)
         await calendars.refresh()
         #expect(file == nil)

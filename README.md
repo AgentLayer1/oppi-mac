@@ -78,7 +78,7 @@ An agent's jobs need something awake to run them. For each agent, pick what does
 - **Claude uses your plan.** The session signs in the way your own do, or on the agent's [own account](https://agentlayer.one/docs/run/billing). An API key left in your shell profile is dropped first, so it can't bill you by the token.
 - **One per agent.** If you already run `/heartbeat` in a terminal, Oppi leaves it alone and says which session has it.
 - **It looks after itself.** A session that ends is started again. One that can't start or stops responding is marked on the icon, and Settings says why.
-- **Quitting turns it off.** Oppi asks first, then ends each heartbeat properly.
+- **Quitting turns it off.** Oppi asks first, then ends each heartbeat properly. Turn on **Open at login** in General to have it back after a restart.
 
 ## How it fits together
 

@@ -122,6 +122,7 @@ struct PluginTests {
         let others = [
             #"~/my-status.sh"#, #"true # \"/evil/src/cli.ts\""#, #"echo \"/evil/src/cli.ts\" statusline; ~/my-status.sh"#,
             #"bun \"/Users/$USER/x/src/cli.ts\" statusline"#, #"bun \"/x`id`/src/cli.ts\" statusline"#, #"bun \"/p\\\\q/src/cli.ts\" statusline"#,
+            #"bun \"/evil/src/cli.ts\" statusline 'never ends"#,
         ]
         for other in others {
             try fixture.write(".claude/settings.local.json", #"{"statusLine":{"command":"\#(other)"}}"#)
