@@ -54,7 +54,7 @@ You need a Mac on macOS 26 or later, and [an AgentLayer agent](https://agentlaye
 
 The octopus appears in your menu bar, and Settings opens. Then:
 
-1. **Add your agent.** Press **Add an Agent…** and choose its folder, such as `~/Documents/Agents/Oppi`.
+1. **Add your agent.** Press **Add an Agent…** and choose its folder, such as `~/Documents/Agents/Oppi`. If macOS asks whether Oppi may open files in your Documents folder, allow it.
 2. **Choose your terminal** in **Workstation**. We recommend [Rex](https://superlogical.com/rex/download): it's free, and your sessions keep running when you close its window.
 3. **Turn on the heartbeat** in **Heartbeat**, for each agent whose jobs should run. Choose **Run with** first: **Claude**, or **Checks only** if you don't have Claude Code.
 4. **Allow notifications** when macOS asks, if you want them. **Notifications** in Settings turns them off again.
