@@ -14,9 +14,10 @@ temp=${TMPDIR:-/tmp}
 build=$(mktemp -d "${temp%/}/oppi-install-XXXXXX")
 trap 'rm -rf "$build"' EXIT
 
+# Xcode's generated scheme turns code coverage on, and an app built with it leaves a default.profraw where it runs.
 xcodebuild -project "$repo/Oppi.xcodeproj" -scheme Oppi -configuration Release \
   -destination "platform=macOS,arch=$(uname -m)" -derivedDataPath "$build" \
-  CURRENT_PROJECT_VERSION="$number" -quiet build
+  CURRENT_PROJECT_VERSION="$number" CLANG_COVERAGE_MAPPING=NO -quiet build
 rm -rf "$app"
 ditto "$build/Build/Products/Release/Oppi.app" "$app"
 open -n "$app"

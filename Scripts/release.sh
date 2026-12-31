@@ -21,9 +21,10 @@ temp=${TMPDIR:-/tmp}
 build=$(mktemp -d "${temp%/}/oppi-release-XXXXXX")
 trap 'rm -rf "$build"' EXIT
 
+# Xcode's generated scheme turns code coverage on, and an app built with it leaves a default.profraw where it runs.
 xcodebuild -project "$repo/Oppi.xcodeproj" -scheme Oppi -configuration Release -destination "generic/platform=macOS" \
   -derivedDataPath "$build/derived" -archivePath "$build/Oppi.xcarchive" \
-  CURRENT_PROJECT_VERSION="$number" ENABLE_HARDENED_RUNTIME=YES -quiet archive
+  CURRENT_PROJECT_VERSION="$number" ENABLE_HARDENED_RUNTIME=YES CLANG_COVERAGE_MAPPING=NO -quiet archive
 plutil -create xml1 "$build/export.plist"
 plutil -insert method -string developer-id "$build/export.plist"
 xcodebuild -exportArchive -archivePath "$build/Oppi.xcarchive" -exportPath "$build/export" \
