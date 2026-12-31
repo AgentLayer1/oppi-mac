@@ -4,11 +4,12 @@ import Testing
 
 struct HeartbeatTests {
     private static let now = Date(timeIntervalSince1970: 1_800_000_000)
+    private static let since = now.addingTimeInterval(-7200)
 
     private func record(by token: String?, beat: TimeInterval = 30, tick: TimeInterval = 60, every: Int = 55) -> HeartbeatRecord {
         let format = Date.ISO8601FormatStyle(includingFractionalSeconds: true)
         return HeartbeatRecord(
-            lock: token.map { .init(token: "\($0)@abc", title: "Ada · 1234", beatAt: Self.now.addingTimeInterval(-beat).formatted(format), every: every) },
+            lock: token.map { .init(token: "\($0)@abc", title: "Ada · 1234", beatAt: Self.now.addingTimeInterval(-beat).formatted(format), since: Self.since.formatted(format), every: every) },
             tickedAt: Self.now.addingTimeInterval(-tick)
         )
     }
@@ -33,8 +34,8 @@ struct HeartbeatTests {
     }
 
     @Test func aSessionWorksOnlyWhileItBeatsAndTicks() {
-        looks(.init(isOn: true, session: "mine", record: record(by: "mine"), quietFor: 999), .none, .working, "both fresh")
-        looks(.init(isOn: true, everyMinutes: 15, session: "mine", record: record(by: "mine")), .retime, .working, "its interval changed in Settings")
+        looks(.init(isOn: true, session: "mine", record: record(by: "mine"), quietFor: 999), .none, .working(since: Self.since), "both fresh")
+        looks(.init(isOn: true, everyMinutes: 15, session: "mine", record: record(by: "mine")), .retime, .working(since: Self.since), "its interval changed in Settings")
         looks(.init(isOn: true, session: "mine", record: record(by: "mine", tick: 500), quietFor: 60), .none, .starting, "beating, its ticks failing")
         looks(.init(isOn: true, session: "mine", record: record(by: "mine", tick: 500), quietFor: 241), .none, .stuck, "for too long")
         looks(.init(isOn: true, session: "mine", record: record(by: nil), quietFor: 241), .none, .stuck, "turned off by hand in its window")

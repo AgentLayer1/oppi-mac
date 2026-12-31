@@ -64,7 +64,7 @@
             defaults.set(Self.height, forKey: PanelController.heightKey)
 
             let agents = Agents(defaults: defaults)
-            let heartbeats = Heartbeats(agents: agents, states: [homes[0].id: .working, homes[1].id: .checking])
+            let heartbeats = Heartbeats(agents: agents, states: [homes[0].id: .working(since: Date(timeIntervalSince1970: 1_800_000_000)), homes[1].id: .checking])
             let updates = Updates()
             updates.isAutomatic = true
             let settings = SettingsWindow(agents: agents, heartbeats: heartbeats, calendars: Calendars(agents: agents, source: Self.calendar, defaults: defaults), updates: updates)

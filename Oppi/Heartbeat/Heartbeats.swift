@@ -160,7 +160,7 @@ final class Heartbeats {
             endedAgo: uptime - mine.endedAt
         )
         let (step, state) = rule.step(at: .now)
-        if state == .working {
+        if case .working = state {
             mine.workedAt = uptime
             mine.failures = 0
         }

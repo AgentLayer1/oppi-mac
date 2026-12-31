@@ -55,13 +55,16 @@ struct HeartbeatSettingsView: View {
 }
 
 private extension HeartbeatState {
-    var hasSession: Bool { [.starting, .working, .stuck].contains(self) }
+    var hasSession: Bool {
+        if case .working = self { true } else { [.starting, .stuck].contains(self) }
+    }
 
     var line: String {
         switch self {
         case .off: "Off"
         case .starting: "Starting…"
-        case .working: "Running"
+        case let .working(since):
+            since.map { "Running since \($0.formatted(.dateTime.weekday().day().month().hour().minute()))" } ?? "Running"
         case .checking: "Running, checks only"
         case let .elsewhere(title): "Running in another session, \(title). Type /heartbeat off there and Oppi takes over."
         case .restarting: "Restarting…"

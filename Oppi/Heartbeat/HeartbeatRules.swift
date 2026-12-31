@@ -34,6 +34,8 @@ struct HeartbeatRecord: Equatable, Sendable {
         let token: String
         let title: String
         let beatAt: String
+        /// When the session took the heartbeat.
+        let since: String?
         /// Minutes between two looks for work.
         let every: Int?
 
@@ -73,7 +75,7 @@ struct HeartbeatRecord: Equatable, Sendable {
 enum HeartbeatState: Equatable, Sendable {
     case off
     case starting
-    case working
+    case working(since: Date?)
     /// Ticking with no AI, as asked.
     case checking
     /// Another session of the operator's holds it, by its title.
@@ -122,7 +124,8 @@ struct HeartbeatRule {
         let isFailing = failures >= 3
         if let session {
             if isBeating, let lock = record.lock, lock.isHeld(by: session), record.hasTicked(at: now) {
-                return (lock.every == nil || lock.every == everyMinutes ? .none : .retime, .working)
+                let since = lock.since.flatMap(HeartbeatRecord.date)
+                return (lock.every == nil || lock.every == everyMinutes ? .none : .retime, .working(since: since))
             }
             return (.none, quietFor >= Self.patience ? .stuck : isFailing ? .failing(problem) : .starting)
         }
