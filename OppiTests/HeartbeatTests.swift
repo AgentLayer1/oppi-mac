@@ -114,6 +114,14 @@ struct HeartbeatTests {
         #expect(read.homes.first?.heartbeat == nil && read.workstation == .rex)
     }
 
+    @Test @MainActor func aRestartShowsTheMomentItIsPressed() throws {
+        let id = UUID()
+        let defaults = try #require(UserDefaults(suiteName: "one.agentlayer.oppi.tests.\(id)"))
+        let heartbeats = Heartbeats(agents: Agents(defaults: defaults), states: [id: .working(since: nil)])
+        heartbeats.restart(id)
+        #expect(heartbeats.states[id] == .restarting)
+    }
+
     /// A stand-in for the agent's session: it takes the lock, and does what it is told as the real one does.
     @MainActor
     private func session(_ fixture: Fixture, listens: Bool = true, ended: @escaping () -> Void = {}) throws -> HeartbeatSession {

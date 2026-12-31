@@ -40,10 +40,14 @@ struct HeartbeatSettingsView: View {
             Picker("Check for work every", selection: change(page.id, settings.everyMinutes, \.everyMinutes)) {
                 ForEach(HeartbeatSettings.intervals, id: \.self) { Text($0 < 60 ? "\($0) minutes" : "\($0 / 60) hours").tag($0) }
             }
-            if state.hasSession {
+            if state.hasSession || state == .restarting {
                 HStack {
-                    Button("Show Session") { heartbeats.show(page) }
-                    Button("Restart") { heartbeats.restart(page.id) }
+                    Group {
+                        Button("Show Session") { heartbeats.show(page) }
+                        Button("Restart") { heartbeats.restart(page.id) }
+                    }
+                    .disabled(!state.hasSession)
+                    if state.isChanging { ProgressView().controlSize(.small) }
                 }
             }
         }

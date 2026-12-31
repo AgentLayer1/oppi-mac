@@ -86,6 +86,9 @@ enum HeartbeatState: Equatable, Sendable {
     /// Its session is open but not beating.
     case stuck
 
+    /// On its way up, so Settings looks again soon.
+    var isChanging: Bool { [.starting, .restarting].contains(self) }
+
     var needsLook: Bool {
         if case .failing = self { true } else { self == .stuck }
     }

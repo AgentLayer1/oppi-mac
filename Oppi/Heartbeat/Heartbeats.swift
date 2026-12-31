@@ -13,6 +13,8 @@ final class Heartbeats {
     /// Something changed since the last look began, so the next one doesn't wait.
     @ObservationIgnored private var isDue = false
     @ObservationIgnored private var isEnding = false
+    /// Those the operator is restarting, which no look touches until the old session is gone.
+    @ObservationIgnored private var restarting: Set<AgentHome.ID> = []
     /// Keeps macOS from slowing the app, and the sessions it holds, while any heartbeat is on.
     @ObservationIgnored private var activity: (any NSObjectProtocol)?
 
@@ -59,7 +61,7 @@ final class Heartbeats {
                 await look()
                 guard !isDue else { continue }
                 // Settings says "Starting" until the next look, so that one comes soon.
-                let isChanging = states.values.contains { [.starting, .restarting].contains($0) }
+                let isChanging = states.values.contains(where: \.isChanging)
                 // Even with every one off: a lock seen beating lately is what keeps one just turned on from taking it over.
                 let wait: Duration = isChanging ? .seconds(3) : .seconds(30)
                 let rest = Task { try await Task.sleep(for: wait, tolerance: wait / 3) }
@@ -69,11 +71,14 @@ final class Heartbeats {
         }
     }
 
-    /// Ends the session, and lets the rule open a fresh one.
+    /// Ends the session, which takes a few seconds, and lets the rule open a fresh one.
     func restart(_ id: AgentHome.ID) {
+        guard restarting.insert(id).inserted else { return }
+        show(.restarting, for: id)
         Task {
             await kept[id]?.session?.end()
             kept[id]?.failures = 0
+            restarting.remove(id)
             wake()
         }
     }
@@ -122,7 +127,7 @@ final class Heartbeats {
             kept[id] = nil
             states[id] = nil
         }
-        for id in agents.configuration.homes.map(\.id) where !isEnding {
+        for id in agents.configuration.homes.map(\.id) where !isEnding && !restarting.contains(id) {
             if let home = wanted(id) { await look(at: home) }
         }
         keepAwake(agents.configuration.homes.contains { $0.heartbeat?.isOn == true })
