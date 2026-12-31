@@ -21,4 +21,5 @@ xcodebuild -project "$repo/Oppi.xcodeproj" -scheme Oppi -configuration Release \
 rm -rf "$app"
 ditto "$build/Build/Products/Release/Oppi.app" "$app"
 open -n "$app"
-echo "Oppi is in Applications, and open in the menu bar."
+version=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+echo "Installed Oppi $version ($number). It's open in the menu bar, and any Oppi that was open is closing."

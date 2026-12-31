@@ -9,13 +9,17 @@ struct UpdateSettings: View {
             LabeledContent {
                 control
             } label: {
-                Text("Oppi \(Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")")
+                Text("Oppi \(info("CFBundleShortVersionString")) (\(info("CFBundleVersion")))")
                 Text(line).foregroundStyle(isFailed ? AnyShapeStyle(.red) : AnyShapeStyle(.secondary))
             }
             Toggle("Update automatically", isOn: $updates.isAutomatic)
         } footer: {
             Text("Looks on GitHub once a day and downloads a new version. It installs when you click Update, or quit Oppi.")
         }
+    }
+
+    private func info(_ key: String) -> String {
+        Bundle.main.object(forInfoDictionaryKey: key) as? String ?? ""
     }
 
     @ViewBuilder
