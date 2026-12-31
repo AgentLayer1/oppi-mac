@@ -39,7 +39,7 @@ Oppi is the Mac app for it. It sits in your menu bar, shows what each agent has 
 | 📥 **One inbox** | What your agents [propose](https://agentlayer.one/docs/use/proposals) and what they [noticed](https://agentlayer.one/docs/use/notes). Start it, put it off, or dismiss it. The number beside the octopus is how many things wait for you |
 | 🗂️ **Every agent, one panel** | Tasks, projects, goals, reports and recent files, with a tab for each agent |
 | 💓 **Jobs that keep running** | Switch on an agent's [heartbeat](https://agentlayer.one/docs/use/heartbeat) and Oppi runs it out of sight: in Claude Code, on the plan you already have, or with no AI at all |
-| 🔔 **A tap on the shoulder** | A notification when a job has something for you, at most ten a day for each agent, plus its notes. Click it and the panel opens on that agent. Or turn them off |
+| 🔔 **A tap on the shoulder** | A notification when a job has something for you. New cards send at most ten a day for each agent. Click it and the panel opens on that agent. Or turn them off |
 | 📅 **Your week, if you share it** | Tick the calendars each agent may see, and it plans around your day. It gets titles, times and calendar names, never places, notes or guests. Nothing is shared until you tick it |
 | 🚀 **Work opens where you work** | Press Start and a session opens in [Rex](https://superlogical.com/rex) or [cmux](https://cmux.com), already briefed. Any other terminal: Oppi copies the command |
 | ✨ **Always current** | A new version downloads quietly, and a button by the gear installs it when you're ready |
