@@ -63,6 +63,45 @@ struct PageTests {
         #expect(answer as? String == "open x; y")
     }
 
+    private static let desk = """
+    <!doctype html><script>
+    window.agentPanel = { show: (entry) => entry.count, showAll: (agents) => {
+        window.homes = agents.map((agent) => agent.home);
+        return agents.reduce((sum, { entry }) => sum + entry.count, 0);
+    } };
+    window.send = (line, home) => webkit.messageHandlers.oppi.postMessage(home ? { line, home } : line);
+    </script>
+    """
+
+    @Test func everyAgentsInboxIsOnePageAndAClickGoesToTheHomeItCameFrom() async throws {
+        let (own, plugin, first) = try page(Self.desk)
+        let second = try Fixture()
+        try second.write(".state/cache/sidebar/data.json", #"{"name":"Nova","count":4}"#)
+        #expect(AgentPage(deskFor: [first.home]) == nil)
+        let desk = try #require(AgentPage(deskFor: [first.home, second.home]))
+        // The stand-in plugin answers a click with the home it ran in.
+        let script = try String(contentsOfFile: plugin.bun, encoding: .utf8).replacing(#""line":"%s"}' "$7""#, with: #""line":"%s"}' "$AGENT_HOME""#)
+        try script.write(toFile: plugin.bun, atomically: false, encoding: .utf8)
+        try await settle(desk, plugin) { desk.waiting > 0 }
+        #expect(desk.waiting == 7)
+        #expect(desk.label.name == "All")
+        #expect(desk.id != own.id)
+
+        func answer(_ call: String) async throws -> String? {
+            try await desk.view.callAsyncJavaScript("try { return (await \(call)).line } catch (error) { return 'refused' }", contentWorld: .page) as? String
+        }
+        #expect(try await answer("send('x', '\(second.home.id.uuidString)')") == second.home.folder.path)
+        #expect(try await answer("send('x')") == "refused", "a click with no home runs nowhere")
+        #expect(try await answer("send('x', '\(UUID().uuidString)')") == "refused", "nor one for a home it doesn't show")
+    }
+
+    @Test func aPluginFromBeforeTheSharedInboxGetsNoTabForIt() async throws {
+        let (_, plugin, fixture) = try page(Self.html)
+        let desk = try #require(AgentPage(deskFor: [fixture.home, Fixture().home]))
+        try await settle(desk, plugin) { !desk.isSupported }
+        #expect(desk.waiting == 0)
+    }
+
     @Test func thePageCantLeaveOrReachTheNetwork() async throws {
         let server = try await Server()
         let reach = """

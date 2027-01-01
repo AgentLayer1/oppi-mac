@@ -2,7 +2,7 @@ import AppKit
 import Observation
 import WebKit
 
-/// One agent's sidebar.
+/// One agent's sidebar, or every agent's inbox in one.
 ///
 /// An agent can write any file in its home, so nothing in the home runs here. The page comes from the plugin's folder,
 /// and the agent's data goes in as values the page only draws.
@@ -10,6 +10,11 @@ import WebKit
 @Observable
 final class AgentPage: NSObject, Identifiable {
     nonisolated let home: AgentHome
+    /// The agents whose inboxes it shows together; empty for one agent's own page. Each one's data is only drawn here,
+    /// beside the others', and a click goes to the home it came from: nothing passes from one to another.
+    nonisolated let everyone: [AgentHome]
+    /// False when the plugin is from before its page could show several agents.
+    private(set) var isSupported = true
     private(set) var label: AgentLabel
     /// How many items the page says wait for the operator.
     private(set) var waiting = 0
@@ -22,13 +27,21 @@ final class AgentPage: NSObject, Identifiable {
     @ObservationIgnored private var retryAt = ContinuousClock.now
     @ObservationIgnored private var isReady = false
     @ObservationIgnored private var isRefreshing = false
-    @ObservationIgnored private var drawn: (data: Stamp, at: ContinuousClock.Instant)?
+    @ObservationIgnored private var drawn: (data: [Stamp], at: ContinuousClock.Instant)?
 
-    nonisolated var id: AgentHome.ID { home.id }
+    nonisolated static let deskID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 1))
+    nonisolated var id: AgentHome.ID { everyone.isEmpty ? home.id : Self.deskID }
 
-    init(home: AgentHome) {
+    /// Nil with fewer than two agents, when the one page already shows everything.
+    convenience init?(deskFor homes: [AgentHome]) {
+        guard homes.count > 1 else { return nil }
+        self.init(home: homes[0], everyone: homes)
+    }
+
+    init(home: AgentHome, everyone: [AgentHome] = []) {
         self.home = home
-        label = .read(for: home)
+        self.everyone = everyone
+        label = everyone.isEmpty ? .read(for: home) : AgentLabel(name: "All", emoji: "📥")
         let setup = WKWebViewConfiguration()
         setup.websiteDataStore = .nonPersistent()
         setup.preferences.javaScriptCanOpenWindowsAutomatically = false
@@ -94,15 +107,16 @@ final class AgentPage: NSObject, Identifiable {
 
     // Drawn again after a while even when nothing changed: a Later item comes back and a heartbeat goes stale with time alone.
     private func draw(redrawAfter: Duration = .zero) async throws {
-        let stamp = Stamp(home)
+        guard everyone.isEmpty else { return try await drawEveryone(redrawAfter: redrawAfter) }
+        let stamp = [Stamp(home)]
         if let drawn, drawn.data == stamp, drawn.at.duration(to: .now) < redrawAfter { return }
-        guard let feed = try? Data(contentsOf: home.feed), let entry = try? JSONSerialization.jsonObject(with: feed) else {
+        guard let feed = try? Data(contentsOf: home.feed), let entry = Self.json(feed) else {
             // Loading the page again also has the plugin write the data again, or say what is wrong with the home.
             waiting = 0
             pageVersion = nil
             throw Refusal("\(label.name)'s data isn't there.")
         }
-        let heartbeat = (try? Data(contentsOf: home.heartbeatView)).flatMap { try? JSONSerialization.jsonObject(with: $0) }
+        let heartbeat = Self.json(at: home.heartbeatView)
         let answer = try await view.callAsyncJavaScript(
             "return window.agentPanel.show(entry, heartbeat)",
             arguments: ["entry": entry, "heartbeat": heartbeat ?? NSNull()],
@@ -112,6 +126,26 @@ final class AgentPage: NSObject, Identifiable {
         label = (try? JSONDecoder().decode(AgentLabel.self, from: feed)) ?? label
         drawn = (stamp, .now)
     }
+
+    /// An agent whose data isn't there is left out: its own page says what is wrong.
+    private func drawEveryone(redrawAfter: Duration) async throws {
+        let stamp = everyone.map(Stamp.init)
+        if let drawn, drawn.data == stamp, drawn.at.duration(to: .now) < redrawAfter { return }
+        let agents = everyone.compactMap { home in
+            Self.json(at: home.feed).map { ["home": home.id.uuidString, "entry": $0, "heartbeat": Self.json(at: home.heartbeatView) ?? NSNull()] }
+        }
+        let answer = try await view.callAsyncJavaScript(
+            "return window.agentPanel.showAll ? window.agentPanel.showAll(agents) : null",
+            arguments: ["agents": agents],
+            contentWorld: .page
+        )
+        isSupported = answer is Int
+        waiting = answer as? Int ?? 0
+        drawn = (stamp, .now)
+    }
+
+    private static func json(_ data: Data) -> Any? { try? JSONSerialization.jsonObject(with: data) }
+    private static func json(at file: URL) -> Any? { (try? Data(contentsOf: file)).flatMap(json) }
 
     private static func noNetwork() async throws -> WKContentRuleList {
         let rules = #"[{"trigger":{"url-filter":".*"},"action":{"type":"block"}}]"#
@@ -136,13 +170,22 @@ final class AgentPage: NSObject, Identifiable {
 extension AgentPage: WKScriptMessageHandlerWithReply {
     /// A click's line, handed to the plugin unread: it alone knows what a line may say.
     func userContentController(_: WKUserContentController, didReceive message: WKScriptMessage) async -> (Any?, String?) {
-        guard message.frameInfo.isMainFrame, let line = message.body as? String, let plugin else {
+        guard message.frameInfo.isMainFrame, let (line, home) = click(in: message.body), let plugin else {
             return (nil, "Oppi can't run that.")
         }
         let answer = await plugin.act(on: line, in: home)
         drawn = nil
         try? await draw()
         return (["status": answer.status, "line": answer.line], nil)
+    }
+
+    /// One agent's page sends the line alone. The page of them all also says whose it is, and only one it shows counts.
+    private func click(in body: Any) -> (line: String, home: AgentHome)? {
+        if everyone.isEmpty {
+            return (body as? String).map { ($0, home) }
+        }
+        guard let click = body as? [String: Any], let line = click["line"] as? String, let id = click["home"] as? String else { return nil }
+        return everyone.first { $0.id.uuidString == id }.map { (line, $0) }
     }
 }
 

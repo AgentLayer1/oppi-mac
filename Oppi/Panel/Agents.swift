@@ -6,6 +6,8 @@ import SwiftUI
 final class Agents {
     private(set) var configuration: Configuration
     private(set) var pages: [AgentPage] = []
+    /// Every agent's inbox in one page, with two agents or more.
+    private(set) var desk: AgentPage?
     var selected: AgentHome.ID?
 
     @ObservationIgnored private let defaults: UserDefaults
@@ -20,11 +22,14 @@ final class Agents {
     init(defaults: UserDefaults = .standard) {
         self.defaults = defaults
         configuration = .load(from: defaults)
-        pages = configuration.homes.map(AgentPage.init)
+        pages = configuration.homes.map { AgentPage(home: $0) }
+        desk = AgentPage(deskFor: configuration.homes)
         selected = pages.first?.id
     }
 
-    var current: AgentPage? { pages.first { $0.id == selected } ?? pages.first }
+    /// The tabs, in the order the panel shows them.
+    var tabs: [AgentPage] { (desk.map { $0.isSupported ? [$0] : [] } ?? []) + pages }
+    var current: AgentPage? { tabs.first { $0.id == selected } ?? pages.first }
     var waiting: Int { pages.map(\.waiting).reduce(0, +) }
 
     /// Keeps every page current for as long as the app runs, since the icon counts them all: closely while the panel is
@@ -48,7 +53,7 @@ final class Agents {
         do {
             let plugin = try await plugin()
             let redrawAfter: Duration = isShown ? .seconds(60) : .seconds(300)
-            for page in pages {
+            for page in pages + (desk.map { [$0] } ?? []) {
                 Task { await page.refresh(from: plugin, redrawAfter: redrawAfter) }
             }
             return true
@@ -69,6 +74,7 @@ final class Agents {
             $0.homes.append(home)
         }
         pages.append(AgentPage(home: home))
+        gather()
         selected = home.id
         resting?.cancel()
     }
@@ -79,11 +85,18 @@ final class Agents {
             page.close()
         }
         pages.removeAll { $0.id == id }
+        gather()
+    }
+
+    private func gather() {
+        desk?.close()
+        desk = AgentPage(deskFor: configuration.homes)
     }
 
     func move(from source: IndexSet, to destination: Int) {
         change { $0.homes.move(fromOffsets: source, toOffset: destination) }
         pages.move(fromOffsets: source, toOffset: destination)
+        gather()
     }
 
     func changeHeartbeat(of id: AgentHome.ID, _ edit: (inout HeartbeatSettings) -> Void) {
@@ -115,6 +128,7 @@ final class Agents {
         try Plugin.validate(folder)
         change { $0.pluginFolder = folder }
         pages.forEach { $0.reload() }
+        desk?.reload()
         resting?.cancel()
     }
 

@@ -67,7 +67,7 @@ struct PanelView: View {
     /// Every tab, or when they don't all fit, only the selected one by name.
     private func tabs(named isNamed: Bool) -> some View {
         HStack(spacing: 4) {
-            ForEach(agents.pages) { page in
+            ForEach(agents.tabs) { page in
                 let isSelected = page.id == agents.current?.id
                 AgentTab(page: page, isSelected: isSelected, isNamed: isNamed || isSelected) { agents.selected = page.id }
             }

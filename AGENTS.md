@@ -10,7 +10,7 @@ A menu bar app beside the agentlayer plugin. It shows each agent's sidebar in a 
 | `Oppi/Notice.swift` | A notification the plugin asked for, and the agent a click on it opens |
 | `Oppi/Homes/` | The agents the operator added, the plugin's command line, path checks |
 | `Oppi/Workstations/` | Rex and cmux, which only open sessions; the clipboard, for no workstation; the default apps, which open documents; and the checked shapes both take (`SessionLaunch`, `HomeFile`) |
-| `Oppi/Panel/` | The icon, the panel, one web view per agent |
+| `Oppi/Panel/` | The icon, the panel, one web view per agent, and one more for every agent's inbox together |
 | `Oppi/Heartbeat/` | The rule that keeps each heartbeat up (`HeartbeatRule`), its hidden terminal session, the ticks with no AI (`HeartbeatChecks`), and the loop over every agent |
 | `Oppi/Calendar/` | What an agent may be told about the calendar (`CalendarFile`), the one file that reads it (`CalendarReader`), and when each agent's file is written or taken away (`Calendars`) |
 | `Oppi/Updates.swift` | New versions, through Sparkle: this is its user interface, so none of Sparkle's own windows show |
@@ -36,6 +36,7 @@ A menu bar app beside the agentlayer plugin. It shows each agent's sidebar in a 
 - **One copy per identity.** macOS opens whichever copy it likes when a notification is clicked, and the newest takes over, which restarts every heartbeat. So a debug build is `one.agentlayer.oppi.debug`, with preferences of its own, and `Scripts/install.sh` throws its release build away once it is in Applications.
 - **An update downloads on its own and installs only on a click, or when the operator quits.** Installing ends every heartbeat properly first, with no question asked. Sparkle takes a feed and a disk image only when both carry our key's signature. A debug build never updates.
 - **Click lines are forwarded unread.** The plugin's `parseLine` is the only grammar.
+- **Agents meet only on screen.** The All tab draws every agent's inbox in one page, and each click names the home it came from, which must be one the page shows. No agent's data is ever written to, or handed to the plugin for, another's home.
 - **Keep it thin:** one target, one test bundle, two dependencies (SwiftTerm, pinned to the newest version whose build needs no plugin approved, and Sparkle), no helper program of our own. `Workstation` is the only protocol, because it comes in kinds.
 - **Tests cover what could run the wrong thing or lose data.** They use throwaway homes (`Fixture`), never a real one, and never a running cmux or Rex.
 - A change to what the app and the plugin say to each other goes in both. One that breaks an older side raises `Plugin.protocolVersion` and the plugin's `ping` together. That number is the check, never the plugin's version: 1.8.0 is the first that answers with one.
