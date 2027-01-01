@@ -61,8 +61,10 @@ final class HeartbeatChecks {
         }
     }
 
-    /// Lets a tick finish, since it may be posting a card, but not for long, then has the plugin say the heartbeat is off.
-    func end() async {
+    /// Switching engines and quitting can overlap. Let a tick finish posting its card before sending off once.
+    func end() async { await shutdown.value }
+
+    private lazy var shutdown = Task { @MainActor [self] in
         if let ticking {
             let deadline = Task {
                 try await Task.sleep(for: .seconds(5))

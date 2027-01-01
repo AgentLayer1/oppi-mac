@@ -53,9 +53,10 @@ final class HeartbeatSession: NSObject, @preconcurrency LocalProcessTerminalView
         await say("/heartbeat \(minutes)m")
     }
 
-    /// Turns the heartbeat off the way the operator would, so its work is recorded and its lock let go, then ends the
-    /// session. Whatever is left after 15 seconds is ended with it.
-    func end() async {
+    /// Restart and quit can overlap. Both must wait for the same terminal exchange.
+    func end() async { await shutdown.value }
+
+    private lazy var shutdown = Task { @MainActor [self] in
         guard isRunning else { return }
         // Closes any question it is showing, which the Return below would otherwise answer.
         terminal.send(txt: "\u{1B}")
