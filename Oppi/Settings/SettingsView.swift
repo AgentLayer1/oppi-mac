@@ -112,6 +112,7 @@ private struct AgentRow: View {
 struct WorkstationSettings: View {
     let agents: Agents
     @State private var access: Access?
+    @State private var checksAgain = 0
 
     var body: some View {
         Form {
@@ -125,7 +126,8 @@ struct WorkstationSettings: View {
             if agents.configuration.workstation != .clipboard { connection }
         }
         .formStyle(.grouped)
-        .task(id: agents.configuration.workstation) { await check() }
+        // One task for both, so a new choice or another press always stops the check before it.
+        .task(id: Check(workstation: agents.configuration.workstation, again: checksAgain)) { await check() }
     }
 
     private var note: String {
@@ -143,16 +145,19 @@ struct WorkstationSettings: View {
             if case .notInstalled = access, let download = agents.configuration.workstation.download {
                 Link("Download \(agents.configuration.workstation.title)", destination: download)
             }
-            Button("Check Again") { Task { await check() } }
+            Button("Check Again") { checksAgain += 1 }
         }
     }
 
     private func check() async {
         access = nil
-        let asked = agents.configuration.workstation
-        let found = await asked.workstation.check()
-        // Check Again isn't stopped by a new choice, so its answer may be about the one before.
-        if !Task.isCancelled, asked == agents.configuration.workstation { access = found }
+        let found = await agents.configuration.workstation.workstation.check()
+        if !Task.isCancelled { access = found }
+    }
+
+    private struct Check: Equatable {
+        let workstation: WorkstationName
+        let again: Int
     }
 }
 
