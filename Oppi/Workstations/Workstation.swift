@@ -25,6 +25,8 @@ struct SessionLaunch: Equatable, Sendable {
 
     let home: AgentHome
     let title: String
+    /// Whether it takes a message to a conversation that is waiting for one.
+    let isResuming: Bool
     /// The shell line that starts it. The prompt waits in a file of the app's own: a file in the home could change between
     /// a check here and the shell reading it.
     let command: String
@@ -38,6 +40,7 @@ struct SessionLaunch: Equatable, Sendable {
         }
         guard !prompt.isEmpty else { throw Refusal("There's nothing to tell the session.") }
         self.home = home
+        isResuming = session != nil
         self.title = AgentLabel(name: title).argument
         let start = session.map { "\(launcher) --resume \($0.uuidString.lowercased())" } ?? launcher
         command = try "\(start) -- \"$(cat \(Self.quoted(Self.keep(prompt, in: folder))))\""

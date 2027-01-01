@@ -9,7 +9,8 @@ import WebKit
 @MainActor
 @Observable
 final class AgentPage: NSObject, Identifiable {
-    nonisolated let home: AgentHome
+    /// The agent whose page it is; nil for the one that shows every agent's inbox.
+    nonisolated let home: AgentHome?
     /// The agents whose inboxes it shows together; empty for one agent's own page. Each one's data is only drawn here,
     /// beside the others', and a click goes to the home it came from: nothing passes from one to another.
     nonisolated let everyone: [AgentHome]
@@ -23,6 +24,10 @@ final class AgentPage: NSObject, Identifiable {
     @ObservationIgnored let view: WKWebView
     @ObservationIgnored private var plugin: Plugin?
     @ObservationIgnored private var pageVersion: Date?
+    /// The home the plugin's page was loaded through.
+    @ObservationIgnored private var source: AgentHome?
+    /// The agents drawn now: a click counts only for one of these.
+    @ObservationIgnored private var shown: [AgentHome] = []
     /// A load that failed starts two programs each time it is tried, so it waits before trying again.
     @ObservationIgnored private var retryAt = ContinuousClock.now
     @ObservationIgnored private var isReady = false
@@ -30,18 +35,22 @@ final class AgentPage: NSObject, Identifiable {
     @ObservationIgnored private var drawn: (data: [Stamp], at: ContinuousClock.Instant)?
 
     nonisolated static let deskID = UUID(uuid: (0, 0, 0, 0, 0, 0, 0x40, 0, 0x80, 0, 0, 0, 0, 0, 0, 1))
-    nonisolated var id: AgentHome.ID { everyone.isEmpty ? home.id : Self.deskID }
+    nonisolated var id: AgentHome.ID { home?.id ?? Self.deskID }
 
     /// Nil with fewer than two agents, when the one page already shows everything.
     convenience init?(deskFor homes: [AgentHome]) {
         guard homes.count > 1 else { return nil }
-        self.init(home: homes[0], everyone: homes)
+        self.init(nil, everyone: homes, label: AgentLabel(name: "All", emoji: "📥"))
     }
 
-    init(home: AgentHome, everyone: [AgentHome] = []) {
+    convenience init(home: AgentHome) {
+        self.init(home, everyone: [], label: .read(for: home))
+    }
+
+    private init(_ home: AgentHome?, everyone: [AgentHome], label: AgentLabel) {
         self.home = home
         self.everyone = everyone
-        label = everyone.isEmpty ? .read(for: home) : AgentLabel(name: "All", emoji: "📥")
+        self.label = label
         let setup = WKWebViewConfiguration()
         setup.websiteDataStore = .nonPersistent()
         setup.preferences.javaScriptCanOpenWindowsAutomatically = false
@@ -95,19 +104,34 @@ final class AgentPage: NSObject, Identifiable {
     }
 
     private func load(_ plugin: Plugin) async throws {
-        try await plugin.check(home)
-        let page = try await plugin.page(for: home)
+        let source = try await answering(plugin)
+        let page = try await plugin.page(for: source)
         let block = try await Self.noNetwork()
         view.configuration.userContentController.removeAllContentRuleLists()
         view.configuration.userContentController.add(block)
         isReady = false
         drawn = nil
-        view.loadHTMLString(page, baseURL: home.page)
+        self.source = source
+        view.loadHTMLString(page, baseURL: source.page)
+    }
+
+    /// The page is the plugin's, the same through any home, so for every agent's the first that answers will do.
+    private func answering(_ plugin: Plugin) async throws -> AgentHome {
+        var refusal: any Error = Refusal("There's no agent to show.")
+        for home in home.map({ [$0] }) ?? everyone {
+            do {
+                _ = try await plugin.check(home)
+                return home
+            } catch {
+                refusal = error
+            }
+        }
+        throw refusal
     }
 
     // Drawn again after a while even when nothing changed: a Later item comes back and a heartbeat goes stale with time alone.
     private func draw(redrawAfter: Duration = .zero) async throws {
-        guard everyone.isEmpty else { return try await drawEveryone(redrawAfter: redrawAfter) }
+        guard let home else { return try await drawEveryone(redrawAfter: redrawAfter) }
         let stamp = [Stamp(home)]
         if let drawn, drawn.data == stamp, drawn.at.duration(to: .now) < redrawAfter { return }
         guard let feed = try? Data(contentsOf: home.feed), let entry = Self.json(feed) else {
@@ -131,14 +155,16 @@ final class AgentPage: NSObject, Identifiable {
     private func drawEveryone(redrawAfter: Duration) async throws {
         let stamp = everyone.map(Stamp.init)
         if let drawn, drawn.data == stamp, drawn.at.duration(to: .now) < redrawAfter { return }
-        let agents = everyone.compactMap { home in
-            Self.json(at: home.feed).map { ["home": home.id.uuidString, "entry": $0, "heartbeat": Self.json(at: home.heartbeatView) ?? NSNull()] }
+        let found = everyone.compactMap { home in Self.json(at: home.feed).map { (home, $0) } }
+        let agents = found.map { home, entry in
+            ["home": home.id.uuidString, "entry": entry, "heartbeat": Self.json(at: home.heartbeatView) ?? NSNull()]
         }
         let answer = try await view.callAsyncJavaScript(
             "return window.agentPanel.showAll ? window.agentPanel.showAll(agents) : null",
             arguments: ["agents": agents],
             contentWorld: .page
         )
+        shown = found.map(\.0)
         isSupported = answer is Int
         waiting = answer as? Int ?? 0
         drawn = (stamp, .now)
@@ -181,18 +207,18 @@ extension AgentPage: WKScriptMessageHandlerWithReply {
 
     /// One agent's page sends the line alone. The page of them all also says whose it is, and only one it shows counts.
     private func click(in body: Any) -> (line: String, home: AgentHome)? {
-        if everyone.isEmpty {
+        if let home {
             return (body as? String).map { ($0, home) }
         }
         guard let click = body as? [String: Any], let line = click["line"] as? String, let id = click["home"] as? String else { return nil }
-        return everyone.first { $0.id.uuidString == id }.map { (line, $0) }
+        return shown.first { $0.id.uuidString == id }.map { (line, $0) }
     }
 }
 
 extension AgentPage: WKNavigationDelegate, WKUIDelegate {
     /// Only the page itself ever loads here.
     func webView(_: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
-        action.navigationType == .other && action.request.url?.path == home.page.path && !isReady ? .allow : .cancel
+        action.navigationType == .other && action.request.url?.path == source?.page.path && !isReady ? .allow : .cancel
     }
 
     func webView(_: WKWebView, didFinish _: WKNavigation?) {

@@ -11,6 +11,8 @@ struct Clipboard: Workstation {
 
     func openSession(_ launch: SessionLaunch) async throws -> String {
         copy("( cd \(SessionLaunch.quoted(launch.home.folder.path)) && \(launch.command) )")
+        // Nothing has reached the conversation until it is pasted, so the plugin keeps the question waiting.
+        guard !launch.isResuming else { throw Refusal("Its command is copied: paste it in a terminal to answer there") }
         return "Its command is copied: paste it in a terminal."
     }
 }

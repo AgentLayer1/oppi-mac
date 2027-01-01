@@ -95,6 +95,22 @@ struct PageTests {
         #expect(try await answer("send('x', '\(UUID().uuidString)')") == "refused", "nor one for a home it doesn't show")
     }
 
+    @Test func oneAgentThatCantBeReadTakesNobodyElsesInboxAway() async throws {
+        let (_, plugin, first) = try page(Self.desk)
+        let second = try Fixture()
+        try second.write(".state/cache/sidebar/data.json", #"{"name":"Nova","count":4}"#)
+        // The first one's folder is gone, and the stand-in plugin says so of a home that isn't there.
+        let script = try String(contentsOfFile: plugin.bun, encoding: .utf8).replacing("#!/bin/sh\n", with: "#!/bin/sh\n[ -d \"$AGENT_HOME\" ] || exit 1\n")
+        try script.write(toFile: plugin.bun, atomically: false, encoding: .utf8)
+        try FileManager.default.removeItem(at: first.home.folder)
+        let desk = try #require(AgentPage(deskFor: [first.home, second.home]))
+        try await settle(desk, plugin) { desk.waiting == 4 }
+        let refused = try await desk.view.callAsyncJavaScript(
+            "try { await send('x', '\(first.home.id.uuidString)'); return false } catch { return true }", contentWorld: .page
+        )
+        #expect(refused as? Bool == true, "nor does a click run for an agent the page doesn't show")
+    }
+
     @Test func aPluginFromBeforeTheSharedInboxGetsNoTabForIt() async throws {
         let (_, plugin, fixture) = try page(Self.html)
         let desk = try #require(AgentPage(deskFor: [fixture.home, Fixture().home]))
@@ -119,10 +135,10 @@ struct PageTests {
         _ = try await page.view.callAsyncJavaScript(reach + "location.href = ask;", contentWorld: .page)
         try await Task.sleep(for: .milliseconds(500))
         #expect(await server.visits == 0)
-        #expect(page.view.url?.path == page.home.page.path)
+        #expect(page.view.url?.path == page.home?.page.path)
 
         let open = WKWebView()
-        open.loadHTMLString(Self.html, baseURL: page.home.page)
+        open.loadHTMLString(Self.html, baseURL: page.home?.page)
         while open.isLoading { try await Task.sleep(for: .milliseconds(20)) }
         _ = try await open.callAsyncJavaScript(reach, contentWorld: .page)
         for _ in 0 ..< 50 where await server.visits == 0 {

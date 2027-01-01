@@ -145,4 +145,12 @@ struct ClipboardTests {
         #expect(ran.output.contains("Plan it"))
         #expect(RealPath(String(ran.output.split(separator: "\n")[0]))?.path == folder)
     }
+
+    @Test func anAnswerOnTheClipboardIsCopiedButNotCountedAsGiven() async throws {
+        let fixture = try Fixture()
+        let launch = try SessionLaunch(home: fixture.home, prompt: "yes", launcher: "claude", title: "x", resuming: UUID(), folder: fixture.prompts)
+        let copied = Mutex("")
+        await #expect(throws: Refusal.self) { try await Clipboard(copy: { text in copied.withLock { $0 = text } }).openSession(launch) }
+        #expect(copied.withLock { $0 }.contains("--resume"))
+    }
 }

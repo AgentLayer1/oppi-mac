@@ -109,7 +109,7 @@ private struct AgentRow: View {
             Text(page.label.emoji ?? "").font(.title2)
             VStack(alignment: .leading) {
                 Text(page.label.name)
-                Text(page.home.folder.tilde)
+                Text(page.home?.folder.tilde ?? "")
                     .font(.callout)
                     .foregroundStyle(.secondary)
             }

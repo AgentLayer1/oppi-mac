@@ -23,7 +23,7 @@ struct HeartbeatSettingsView: View {
         }
         .task(id: agents.pages.map(\.id)) {
             for page in agents.pages {
-                if let found = try? await agents.plugin().check(page.home) { engines[page.id] = found.engines }
+                if let home = page.home, let found = try? await agents.plugin().check(home) { engines[page.id] = found.engines }
             }
         }
     }
