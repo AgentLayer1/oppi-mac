@@ -15,7 +15,14 @@ struct Plugin: Sendable {
         static func failed(_ line: String) -> Answer { Answer(status: "failed", line: line) }
     }
 
+    /// What starts a session in a home, and what can run its heartbeat beside Claude.
+    struct Found: Equatable, Sendable {
+        let launcher: String
+        let engines: [String]
+    }
+
     private struct Ping: Decodable {
+        let engines: [String]?
         let ok: Bool
         let home: String
         let launcher: String?
@@ -67,9 +74,9 @@ struct Plugin: Sendable {
     }
 
     /// Checks that `home` is one of this plugin's homes and that both sides speak the same version, and says what starts
-    /// a session in it: `agent` when it has an account of its own, else `claude`.
+    /// Claude in it, `agent` when it has an account of its own, else `claude`, and the other engines it can run.
     @discardableResult
-    func check(_ home: AgentHome) async throws -> String {
+    func check(_ home: AgentHome) async throws -> Found {
         let result = try await run(["ping"], in: home)
         guard let ping = try? JSONDecoder().decode(Ping.self, from: Data(result.output.utf8)) else {
             throw Refusal("The plugin in \(folder.path) didn't answer. \(result.message)")
@@ -83,7 +90,7 @@ struct Plugin: Sendable {
         guard version == Self.protocolVersion else {
             throw Refusal(version > Self.protocolVersion ? "Update Oppi: the plugin is newer." : "Update the plugin: Oppi is newer.")
         }
-        return ping.launcher == "agent" ? "agent" : "claude"
+        return Found(launcher: ping.launcher == "agent" ? "agent" : "claude", engines: ping.engines ?? [])
     }
 
     /// The sidebar page, built from the plugin's own files. Asking also brings the home's data up to date.

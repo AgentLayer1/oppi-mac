@@ -1,10 +1,12 @@
 import AppKit
 import SwiftTerm
 
-/// One agent's heartbeat: the agent's own interactive session, in a terminal nobody has to look at.
+/// One agent's heartbeat: the agent's own interactive session, or the plugin's runner for Codex, in a terminal nobody has
+/// to look at.
 @MainActor
 final class HeartbeatSession: NSObject, @preconcurrency LocalProcessTerminalViewDelegate {
     let id: String
+    let engine: HeartbeatSettings.Engine
     private(set) var isRunning = false
     let home: AgentHome
     private let terminal = LocalProcessTerminalView(frame: NSRect(x: 0, y: 0, width: 860, height: 560))
@@ -12,9 +14,13 @@ final class HeartbeatSession: NSObject, @preconcurrency LocalProcessTerminalView
     private let ended: () -> Void
     private var window: NSWindow?
 
-    init(home: AgentHome, id: String, command: String, environment: [String: String], ended: @escaping () -> Void) {
+    init(
+        home: AgentHome, id: String, engine: HeartbeatSettings.Engine = .claude, command: String, environment: [String: String],
+        ended: @escaping () -> Void
+    ) {
         self.home = home
         self.id = id
+        self.engine = engine
         self.ended = ended
         output = OutputGuard(terminal)
         super.init()
@@ -35,6 +41,13 @@ final class HeartbeatSession: NSObject, @preconcurrency LocalProcessTerminalView
         "unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN; \(launcher) --session-id \(id) -- '/heartbeat \(everyMinutes)m'"
     }
 
+    /// The plugin's own runner, which asks Codex for each job. A shell of the operator's starts it, since only theirs
+    /// reliably finds `codex`.
+    static func command(everyMinutes: Int, plugin: Plugin, id: String) -> String {
+        let words = ["heartbeat", "run", "--engine=codex", "--every=\(everyMinutes)m", "--id=\(id)"]
+        return ([plugin.bun] + plugin.arguments(words)).map(SessionLaunch.quoted).joined(separator: " ")
+    }
+
     /// Shows the session as it is. Closing the window leaves it running.
     func show(title: String) {
         if window == nil {
@@ -49,20 +62,26 @@ final class HeartbeatSession: NSObject, @preconcurrency LocalProcessTerminalView
         window?.makeKeyAndOrderFront(nil)
     }
 
+    /// Tells it its new interval. Codex's runner takes one only as it starts, so it ends, and the rule opens the next.
     func check(every minutes: Int) async {
-        await say("/heartbeat \(minutes)m")
+        if engine == .codex { await end() } else { await say("/heartbeat \(minutes)m") }
     }
 
     /// Turns the heartbeat off the way the operator would, so its work is recorded and its lock let go, then ends the
     /// session. Whatever is left after 15 seconds is ended with it.
     func end() async {
         guard isRunning else { return }
-        // Closes any question it is showing, which the Return below would otherwise answer.
-        terminal.send(txt: "\u{1B}")
-        try? await Task.sleep(for: .milliseconds(300))
-        await say("/heartbeat off")
+        if engine == .codex {
+            // Ctrl-C, which is how its runner is turned off.
+            terminal.send(txt: "\u{03}")
+        } else {
+            // Closes any question it is showing, which the Return below would otherwise answer.
+            terminal.send(txt: "\u{1B}")
+            try? await Task.sleep(for: .milliseconds(300))
+            await say("/heartbeat off")
+        }
         await wait(upTo: 10) { [home, id] in HeartbeatRecord.read(home).lock?.isHeld(by: id) != true }
-        await say("/exit")
+        if engine != .codex { await say("/exit") }
         await wait(upTo: 5) { [weak self] in self?.isRunning != true }
         if isRunning { await stop() }
         window?.close()

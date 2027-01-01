@@ -114,6 +114,53 @@ struct HeartbeatTests {
         #expect(read.homes.first?.heartbeat == nil && read.workstation == .rex)
     }
 
+    @Test func codexIsSavedSoThatAnOlderOppiReadsItAsChecks() throws {
+        struct Older: Decodable {
+            enum Engine: String, Decodable { case claude, checks }
+            let isOn: Bool
+            let everyMinutes: Int
+            let engine: Engine
+        }
+        for (engine, older) in [(HeartbeatSettings.Engine.claude, Older.Engine.claude), (.codex, .checks), (.checks, .checks)] {
+            let saved = try JSONEncoder().encode(HeartbeatSettings(isOn: true, everyMinutes: 30, engine: engine))
+            #expect(try JSONDecoder().decode(HeartbeatSettings.self, from: saved).engine == engine)
+            #expect(try JSONDecoder().decode(Older.self, from: saved).engine == older)
+        }
+        let fromOlder = #"{"isOn":true,"everyMinutes":55,"engine":"checks"}"#
+        #expect(try JSONDecoder().decode(HeartbeatSettings.self, from: Data(fromOlder.utf8)).engine == .checks)
+        let fromNewer = #"{"isOn":true,"everyMinutes":55,"engine":"checks","runner":"another"}"#
+        #expect(try JSONDecoder().decode(HeartbeatSettings.self, from: Data(fromNewer.utf8)).engine == .checks)
+        var switched = HeartbeatSettings(engine: .codex)
+        switched.engine = .checks
+        #expect(switched == HeartbeatSettings(engine: .checks))
+    }
+
+    @Test @MainActor func codexRunsThePluginsOwnRunner() async throws {
+        let plugin = Plugin(folder: URL(filePath: "/it's/plugin"), bun: "/bin/echo")
+        let line = HeartbeatSession.command(everyMinutes: 30, plugin: plugin, id: "abc")
+        let ran = try await Subprocess.run("/bin/zsh", ["-c", line])
+        #expect(ran.output == "--config=/it's/plugin/bunfig.toml --no-env-file /it's/plugin/src/cli.ts heartbeat run --engine=codex --every=30m --id=abc\n")
+    }
+
+    @Test(.timeLimit(.minutes(1))) @MainActor func endingCodexsRunnerIsAControlC() async throws {
+        let fixture = try Fixture()
+        let script = """
+        trap 'rm .state/live/heartbeat/runner.json; exit 0' INT
+        echo '{"token":"mine@1","title":"Ada","beatAt":""}' > .state/live/heartbeat/runner.json
+        while true; do sleep 0.1; done
+        """
+        try fixture.write(".state/live/heartbeat/heard", "")
+        let open = HeartbeatSession(
+            home: fixture.home, id: "mine", engine: .codex, command: script,
+            environment: ["PATH": "/usr/bin:/bin", "HOME": fixture.outside.path]
+        ) {}
+        for _ in 0 ..< 50 where HeartbeatRecord.read(fixture.home).lock == nil { try await Task.sleep(for: .milliseconds(100)) }
+        #expect(HeartbeatRecord.read(fixture.home).lock?.isHeld(by: "mine") == true)
+        await open.end()
+        #expect(HeartbeatRecord.read(fixture.home).lock == nil)
+        #expect(!open.isRunning)
+    }
+
     @Test @MainActor func aRestartShowsTheMomentItIsPressed() throws {
         let id = UUID()
         let defaults = try #require(UserDefaults(suiteName: "one.agentlayer.oppi.tests.\(id)"))

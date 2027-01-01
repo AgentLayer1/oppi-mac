@@ -55,7 +55,7 @@ The octopus appears in your menu bar, and Settings opens. Then:
 
 1. **Add your agent.** Press **Add an Agent…** and choose its folder, such as `~/Documents/Agents/Oppi`. If macOS asks whether Oppi may open files in your Documents folder, allow it.
 2. **Choose your terminal** in **Workstation**. We recommend [Rex](https://superlogical.com/rex/download): it's free, and your sessions keep running when you close its window.
-3. **Turn on the heartbeat** in **Heartbeat**, for each agent whose jobs should run. Choose **Run with** first: **Claude**, or **Checks only** if you don't have Claude Code.
+3. **Turn on the heartbeat** in **Heartbeat**, for each agent whose jobs should run. Choose **Run with** first: **Claude**, **Codex**, or **Checks only** if you have neither.
 4. **Allow notifications** when macOS asks, if you want them. **Notifications** in Settings turns them off again.
 
 The [docs](https://agentlayer.one/docs/workstation/mac-app) walk through each part of the panel.
@@ -65,7 +65,8 @@ The [docs](https://agentlayer.one/docs/workstation/mac-app) walk through each pa
 An agent's jobs need something awake to run them. For each agent, pick what does it:
 
 - **Claude** runs every job, in an ordinary Claude Code session that Oppi opens out of sight and looks after.
-- **Checks only** runs reminders and checks, such as pull requests, CI and new versions, with no AI and no Claude Code. Briefs, task suggestions and brain refreshes need Claude.
+- **Codex** runs every job too, each in a short Codex turn of its own, on your ChatGPT plan. It shows for an agent that is set up for Codex. Web news and the web scout need a search key there.
+- **Checks only** runs reminders and checks, such as pull requests, CI and new versions, with no AI. Briefs, task suggestions and brain refreshes need Claude or Codex.
 
 <div align="center">
 <picture>

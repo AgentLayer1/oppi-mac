@@ -9,6 +9,8 @@ struct AgentSettings: View {
     @State private var isAdding = false
     @State private var problem: String?
     @State private var notice: String?
+    /// The first agent, and the plugin its settings name, while the operator decides whether Oppi may run it.
+    @State private var found: (home: URL, plugin: URL)?
 
     /// The first agent also brings the plugin's folder. It is asked for only when the agent's settings don't name one.
     private enum Choice {
@@ -43,12 +45,13 @@ struct AgentSettings: View {
             guard case let .success(folder) = result else { return }
             switch choosing {
             case .home:
-                let plugin = agents.configuration.pluginFolder ?? Plugin.used(by: folder)
-                if plugin == nil {
-                    // The picker can't open again while this one is still closing.
-                    Task { choose(.plugin(for: folder)) }
-                } else {
+                // The picker can't make way for another, or for a question, while it is still closing.
+                if let plugin = agents.configuration.pluginFolder {
                     add(folder, plugin: plugin)
+                } else if let plugin = Plugin.used(by: folder) {
+                    Task { found = (folder, plugin) }
+                } else {
+                    Task { choose(.plugin(for: folder)) }
                 }
             case let .plugin(home):
                 add(home, plugin: folder)
@@ -57,6 +60,17 @@ struct AgentSettings: View {
             }
         }
         .fileDialogMessage(message)
+        .confirmationDialog(
+            "Run the plugin in \(found?.plugin.tilde ?? "this folder")?",
+            isPresented: Binding { found != nil } set: { if !$0 { found = nil } },
+            presenting: found
+        ) { found in
+            Button("Use It") { add(found.home, plugin: found.plugin) }
+            Button("Choose Another…") { Task { choose(.plugin(for: found.home)) } }
+            Button("Cancel", role: .cancel) {}
+        } message: { _ in
+            Text("This agent's settings name it. Oppi runs the code in this folder for every agent you add.")
+        }
     }
 
     private var message: LocalizedStringKey {

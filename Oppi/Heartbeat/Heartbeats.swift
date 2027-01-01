@@ -152,8 +152,10 @@ final class Heartbeats {
             show(checks.look(record, lastSession: mine.lastSession, sinceBeat: uptime - mine.beatAt, uptime: uptime), for: home.id)
             return
         }
+        // One that runs on the other engine is ended like one turned off, and the next look opens the one that's wanted.
+        let isOther = mine.session.map { $0.engine != settings.engine } ?? false
         let rule = HeartbeatRule(
-            isOn: settings.isOn && !runsChecks,
+            isOn: settings.isOn && !isOther && !runsChecks,
             everyMinutes: settings.everyMinutes,
             session: mine.session?.id,
             lastSession: mine.lastSession,
@@ -181,6 +183,7 @@ final class Heartbeats {
             kept[home.id]?.failures = 0
         case .retime:
             await mine.session?.check(every: settings.everyMinutes)
+            kept[home.id]?.failures = 0
         }
     }
 
@@ -206,12 +209,21 @@ final class Heartbeats {
     private func open(_ home: AgentHome, _ settings: HeartbeatSettings) async {
         do {
             let plugin = try await agents.plugin()
-            let launcher = try await plugin.check(home)
+            let found = try await plugin.check(home)
             guard !isEnding, wanted(home.id)?.heartbeat == home.heartbeat, kept[home.id]?.session == nil else { return }
             let id = UUID().uuidString.lowercased()
-            let command = HeartbeatSession.command(everyMinutes: settings.everyMinutes, launcher: launcher, id: id)
-            let session = HeartbeatSession(home: home, id: id, command: command, environment: plugin.environment(for: home)) { [weak self] in
-                self?.kept[home.id]?.fail("Its session keeps ending. Check that \(launcher) starts in a terminal, in the agent's folder.")
+            let isCodex = settings.engine == .codex
+            guard !isCodex || found.engines.contains(HeartbeatSettings.Engine.codex.rawValue) else {
+                throw Refusal("This agent isn't set up for Codex, or its plugin is too old. Run its upgrade from Codex.")
+            }
+            let program = isCodex ? "codex" : found.launcher
+            let command = isCodex
+                ? HeartbeatSession.command(everyMinutes: settings.everyMinutes, plugin: plugin, id: id)
+                : HeartbeatSession.command(everyMinutes: settings.everyMinutes, launcher: found.launcher, id: id)
+            let session = HeartbeatSession(
+                home: home, id: id, engine: settings.engine, command: command, environment: plugin.environment(for: home)
+            ) { [weak self] in
+                self?.kept[home.id]?.fail("Its session keeps ending. Check that \(program) starts in a terminal, in the agent's folder.")
                 self?.wake()
             }
             guard session.isRunning else { throw Refusal("macOS didn't open a terminal for it.") }

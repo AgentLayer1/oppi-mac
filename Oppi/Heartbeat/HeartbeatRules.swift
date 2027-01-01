@@ -2,13 +2,14 @@ import Foundation
 
 /// What the operator chose for one agent's heartbeat.
 struct HeartbeatSettings: Codable, Hashable, Sendable {
-    /// What runs it: a Claude session (`HeartbeatSession`), or no AI at all (`HeartbeatChecks`).
-    enum Engine: String, Codable, CaseIterable, Sendable {
-        case claude, checks
+    /// What runs it: a session of Claude's or Codex's (`HeartbeatSession`), or no AI at all (`HeartbeatChecks`).
+    enum Engine: String, CaseIterable, Sendable {
+        case claude, codex, checks
 
         var title: String {
             switch self {
             case .claude: "Claude"
+            case .codex: "Codex"
             case .checks: "Checks only"
             }
         }
@@ -16,16 +17,46 @@ struct HeartbeatSettings: Codable, Hashable, Sendable {
         var summary: String {
             switch self {
             case .claude: "Runs every job, in a Claude session of its own, on the account you're signed in with."
-            case .checks: "Runs reminders and checks, with no AI and no Claude. Briefs, task suggestions and brain refreshes need Claude."
+            case .codex: "Runs every job with Codex, on your ChatGPT plan. Web news needs a search key."
+            case .checks: "Runs reminders and checks, with no AI. Briefs, task suggestions and brain refreshes need Claude or Codex."
             }
         }
     }
 
     static let intervals = [15, 30, 55, 120]
 
-    var isOn = false
-    var everyMinutes = 55
-    var engine = Engine.claude
+    var isOn: Bool
+    var everyMinutes: Int
+    /// An older Oppi loses its whole list of agents over an engine it doesn't know, so it reads any but Claude as checks
+    /// only, and `runner` names the one that was meant.
+    private var saved: String
+    private var runner: String?
+
+    private enum CodingKeys: String, CodingKey {
+        case isOn, everyMinutes, runner
+        case saved = "engine"
+    }
+
+    init(isOn: Bool = false, everyMinutes: Int = 55, engine: Engine = .claude) {
+        self.isOn = isOn
+        self.everyMinutes = everyMinutes
+        saved = ""
+        self.engine = engine
+    }
+
+    var engine: Engine {
+        get {
+            switch (saved, runner) {
+            case (Engine.claude.rawValue, _): .claude
+            case (_, Engine.codex.rawValue): .codex
+            default: .checks
+            }
+        }
+        set {
+            saved = (newValue == .claude ? Engine.claude : .checks).rawValue
+            runner = newValue == .codex ? newValue.rawValue : nil
+        }
+    }
 }
 
 /// The plugin's record of who runs a home's heartbeat, and when it last ticked. Only the plugin writes either file.
