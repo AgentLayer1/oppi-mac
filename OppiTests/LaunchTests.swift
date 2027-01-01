@@ -17,6 +17,24 @@ struct LaunchTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.outside.path).isEmpty)
     }
 
+    @Test func aLaunchOnlyClearsExpiredPromptFiles() throws {
+        let fixture = try Fixture()
+        let files = FileManager.default
+        _ = try fixture.launch()
+        let expired = try #require(try files.contentsOfDirectory(at: fixture.prompts, includingPropertiesForKeys: nil).first)
+        let notes = fixture.prompts.appending(path: "notes.prompt")
+        let folder = fixture.prompts.appending(path: "\(UUID().uuidString).prompt")
+        try Data("keep".utf8).write(to: notes)
+        try files.createDirectory(at: folder, withIntermediateDirectories: false)
+        for item in [expired, notes, folder] {
+            try files.setAttributes([.modificationDate: Date.now.addingTimeInterval(-90_000)], ofItemAtPath: item.path)
+        }
+        _ = try fixture.launch()
+        #expect(!files.fileExists(atPath: expired.path))
+        #expect(files.fileExists(atPath: notes.path) && files.fileExists(atPath: folder.path))
+        #expect(try files.contentsOfDirectory(atPath: fixture.prompts.path).count == 3)
+    }
+
     @Test func nothingElseIsLaunched() throws {
         let fixture = try Fixture()
         #expect(throws: Refusal.self) { try fixture.launch("Plan", launcher: "rm") }
