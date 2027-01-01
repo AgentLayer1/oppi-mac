@@ -17,9 +17,21 @@ struct LaunchTests {
         #expect(try FileManager.default.contentsOfDirectory(atPath: fixture.outside.path).isEmpty)
     }
 
+    @Test(arguments: ["codex", "agent --codex"])
+    func codexGetsThePromptAsOneWordAfterItsOptions(launcher: String) async throws {
+        let fixture = try Fixture()
+        let prompt = "$agentlayer:discuss task:ab-012"
+        let launch = try fixture.launch(prompt, launcher: launcher)
+        #expect(launch.command.hasPrefix("\(launcher) -- "))
+        let heard = "codex() { print -rn -- \"${@[-2]} ${@[-1]}\"; }; agent() { codex \"$@\"; }; \(launch.command)"
+        #expect(try await Subprocess.run("/bin/zsh", ["-c", heard], directory: fixture.outside).output == "-- \(prompt)")
+    }
+
     @Test func nothingElseIsLaunched() throws {
         let fixture = try Fixture()
-        #expect(throws: Refusal.self) { try fixture.launch("Plan", launcher: "rm") }
+        for launcher in ["rm", "codex; rm", "agent --codex --yolo", "codex ", ""] {
+            #expect(throws: Refusal.self, "\(launcher)") { try fixture.launch("Plan", launcher: launcher) }
+        }
         #expect(throws: Refusal.self) { try fixture.launch("") }
     }
 

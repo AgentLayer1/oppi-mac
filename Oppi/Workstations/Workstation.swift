@@ -18,6 +18,8 @@ enum Access: Equatable, Sendable {
 struct SessionLaunch: Equatable, Sendable {
     static let promptFolder = URL.applicationSupportDirectory.appending(path: "Oppi/Prompts")
     private static let day: TimeInterval = 86400
+    /// What the plugin may ask for, word for word, since it goes into the shell line as it is.
+    private static let launchers = ["claude", "agent", "codex", "agent --codex"]
 
     let home: AgentHome
     let title: String
@@ -26,8 +28,8 @@ struct SessionLaunch: Equatable, Sendable {
     let command: String
 
     init(home: AgentHome, prompt: String, launcher: String, title: String, folder: URL = promptFolder) throws {
-        guard ["agent", "claude"].contains(launcher) else {
-            throw Refusal("Oppi starts only agent or claude, not \(launcher).")
+        guard Self.launchers.contains(launcher) else {
+            throw Refusal("Oppi starts only Claude Code or Codex, not \(launcher).")
         }
         guard !prompt.isEmpty else { throw Refusal("There's nothing to tell the session.") }
         self.home = home
