@@ -69,7 +69,7 @@ struct PanelView: View {
         HStack(spacing: 4) {
             ForEach(agents.tabs) { page in
                 let isSelected = page.id == agents.current?.id
-                AgentTab(page: page, isSelected: isSelected, isNamed: isNamed || isSelected) { agents.selected = page.id }
+                AgentTab(page: page, waiting: page.home == nil ? agents.waiting : page.waiting, isSelected: isSelected, isNamed: isNamed || isSelected) { agents.selected = page.id }
             }
         }
     }
@@ -77,6 +77,7 @@ struct PanelView: View {
 
 private struct AgentTab: View {
     let page: AgentPage
+    let waiting: Int
     let isSelected: Bool
     let isNamed: Bool
     let select: () -> Void
@@ -88,8 +89,8 @@ private struct AgentTab: View {
                     .fontWeight(isSelected ? .semibold : .regular)
                     .lineLimit(1)
                     .fixedSize()
-                if page.waiting > 0 {
-                    Text(page.waiting, format: .number)
+                if waiting > 0 {
+                    Text(waiting, format: .number)
                         .font(.caption2.monospacedDigit())
                         .foregroundStyle(.secondary)
                 }

@@ -8,7 +8,9 @@ final class Agents {
     private(set) var pages: [AgentPage] = []
     /// Every agent's inbox in one page, with two agents or more.
     private(set) var desk: AgentPage?
-    var selected: AgentHome.ID?
+    var selected: AgentHome.ID? {
+        didSet { if selected != oldValue { resting?.cancel() } }
+    }
 
     @ObservationIgnored private let defaults: UserDefaults
     @ObservationIgnored private var bun: String?
@@ -53,7 +55,8 @@ final class Agents {
         do {
             let plugin = try await plugin()
             let redrawAfter: Duration = isShown ? .seconds(60) : .seconds(300)
-            for page in pages + [desk].compactMap(\.self) {
+            // The pages count for the icon, seen or not. The one of every agent repeats them, so it waits until it is open.
+            for page in pages + [desk].compactMap(\.self).filter({ isShown && $0 === current }) {
                 Task { await page.refresh(from: plugin, redrawAfter: redrawAfter) }
             }
             return true
