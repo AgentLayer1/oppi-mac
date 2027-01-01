@@ -149,8 +149,10 @@ struct WorkstationSettings: View {
 
     private func check() async {
         access = nil
-        let found = await agents.configuration.workstation.workstation.check()
-        if !Task.isCancelled { access = found }
+        let asked = agents.configuration.workstation
+        let found = await asked.workstation.check()
+        // Check Again isn't stopped by a new choice, so its answer may be about the one before.
+        if !Task.isCancelled, asked == agents.configuration.workstation { access = found }
     }
 }
 
