@@ -28,7 +28,7 @@ final class Agents {
     }
 
     /// The tabs, in the order the panel shows them.
-    var tabs: [AgentPage] { (desk.map { $0.isSupported ? [$0] : [] } ?? []) + pages }
+    var tabs: [AgentPage] { [desk].compactMap(\.self).filter(\.isSupported) + pages }
     var current: AgentPage? { tabs.first { $0.id == selected } ?? pages.first }
     var waiting: Int { pages.map(\.waiting).reduce(0, +) }
 
@@ -53,7 +53,7 @@ final class Agents {
         do {
             let plugin = try await plugin()
             let redrawAfter: Duration = isShown ? .seconds(60) : .seconds(300)
-            for page in pages + (desk.map { [$0] } ?? []) {
+            for page in pages + [desk].compactMap(\.self) {
                 Task { await page.refresh(from: plugin, redrawAfter: redrawAfter) }
             }
             return true
