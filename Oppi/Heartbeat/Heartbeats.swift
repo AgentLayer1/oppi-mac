@@ -19,7 +19,8 @@ final class Heartbeats {
     @ObservationIgnored private var activity: (any NSObjectProtocol)?
 
     /// Every time here is awake time, which stands still while the Mac sleeps.
-    private struct Kept {
+    struct Kept {
+        var engine = HeartbeatSettings.Engine.claude
         var session: HeartbeatSession?
         /// Set while this home ticks with no AI.
         var checks: HeartbeatChecks?
@@ -36,6 +37,15 @@ final class Heartbeats {
             failures += 1
             problem = why
             endedAt = ProcessInfo.processInfo.systemUptime
+        }
+
+        /// What one engine failed at says nothing about the next, which starts without the wait.
+        mutating func use(_ other: HeartbeatSettings.Engine) {
+            guard engine != other else { return }
+            engine = other
+            failures = 0
+            problem = ""
+            endedAt = -.infinity
         }
     }
 
@@ -143,6 +153,7 @@ final class Heartbeats {
             kept[home.id]?.checks = nil
         }
         var mine = kept[home.id] ?? Kept()
+        mine.use(settings.engine)
         if record.hasBeat(at: .now) { mine.beatAt = uptime }
         // A session left from before is ended first, below.
         if runsChecks, mine.session == nil {
@@ -155,7 +166,7 @@ final class Heartbeats {
         // One that runs on the other engine is ended like one turned off, and the next look opens the one that's wanted.
         let isOther = mine.session.map { $0.engine != settings.engine } ?? false
         let rule = HeartbeatRule(
-            isOn: settings.isOn && !isOther && !runsChecks,
+            isOn: settings.isOn && !isOther,
             everyMinutes: settings.everyMinutes,
             session: mine.session?.id,
             lastSession: mine.lastSession,

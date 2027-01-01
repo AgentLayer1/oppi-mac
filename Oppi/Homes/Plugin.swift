@@ -114,9 +114,9 @@ struct Plugin: Sendable {
         guard manifest?.name == "agentlayer" else { throw Refusal("\(folder.path) isn't the agentlayer plugin.") }
     }
 
-    /// The plugin a home's status line runs, read once, when the operator adds their first agent. The host already runs
-    /// that path in every session of the home, so taking it here trusts nothing new. Only the plugin's own line counts: any
-    /// other can name a folder the host never runs.
+    /// The plugin a home's status line names, read once, when the operator adds their first agent. An agent can write
+    /// that line, and where only Codex is used no host has ever run it, so the operator is asked before anything in it runs.
+    /// Only the plugin's own line counts.
     static func used(by home: URL) -> URL? {
         struct Settings: Decodable {
             struct StatusLine: Decodable { let command: String }

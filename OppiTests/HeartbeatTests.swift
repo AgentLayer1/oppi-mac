@@ -165,6 +165,16 @@ struct HeartbeatTests {
         #expect(!open.isRunning)
     }
 
+    @Test @MainActor func anotherEngineStartsWithoutTheLastOnesFailures() {
+        var kept = Heartbeats.Kept()
+        kept.use(.codex)
+        for _ in 1 ... 3 { kept.fail("codex isn't installed") }
+        kept.use(.codex)
+        #expect(kept.failures == 3 && kept.problem == "codex isn't installed", "the same engine waits on")
+        kept.use(.claude)
+        #expect(kept.failures == 0 && kept.problem.isEmpty && kept.endedAt == -.infinity)
+    }
+
     @Test @MainActor func aRestartShowsTheMomentItIsPressed() throws {
         let id = UUID()
         let defaults = try #require(UserDefaults(suiteName: "one.agentlayer.oppi.tests.\(id)"))
