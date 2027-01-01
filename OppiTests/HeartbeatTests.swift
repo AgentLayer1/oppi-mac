@@ -34,6 +34,9 @@ struct HeartbeatTests {
     }
 
     @Test func aSessionWorksOnlyWhileItBeatsAndTicks() {
+        looks(.init(isOn: true, session: "mine", record: record(by: "mine", beat: 180, tick: 420)), .none, .working(since: Self.since), "the plugin counts both limits as fresh")
+        looks(.init(isOn: true, session: "mine", record: record(by: "mine", beat: 181)), .none, .starting, "past the beat limit")
+        looks(.init(isOn: true, session: "mine", record: record(by: "mine", tick: 421)), .none, .starting, "past the tick limit")
         looks(.init(isOn: true, session: "mine", record: record(by: "mine"), quietFor: 999), .none, .working(since: Self.since), "both fresh")
         looks(.init(isOn: true, everyMinutes: 15, session: "mine", record: record(by: "mine")), .retime, .working(since: Self.since), "its interval changed in Settings")
         looks(.init(isOn: true, session: "mine", record: record(by: "mine", tick: 500), quietFor: 60), .none, .starting, "beating, its ticks failing")
@@ -83,9 +86,10 @@ struct HeartbeatTests {
         while release == nil { await Task.yield() }
         #expect(checks.look(HeartbeatRecord(), lastSession: nil, uptime: 2000) == .starting)
         async let ended: Void = checks.end()
+        async let quit: Void = checks.end()
         await Task.yield()
         release?.resume()
-        await ended
+        _ = await (ended, quit)
         #expect(log == ["tick", "done", "off"])
     }
 
@@ -193,11 +197,13 @@ struct HeartbeatTests {
         #expect(open.isRunning)
         for _ in 0 ..< 50 where HeartbeatRecord.read(fixture.home).lock == nil { try await Task.sleep(for: .milliseconds(100)) }
         #expect(HeartbeatRecord.read(fixture.home).lock?.isHeld(by: "mine") == true)
-        await open.end()
+        async let restart: Void = open.end()
+        async let quit: Void = open.end()
+        _ = await (restart, quit)
         #expect(HeartbeatRecord.read(fixture.home).lock == nil)
         #expect(!open.isRunning && ends == 1)
         let heard = try String(contentsOf: fixture.home.folder.appending(path: ".state/live/heartbeat/heard"), encoding: .utf8)
-        #expect(heard.split(separator: "\n") == ["/heartbeat off", "/exit"])
+        #expect(heard == "/heartbeat off\n/exit\n")
     }
 
     @Test(.timeLimit(.minutes(1))) @MainActor func oneThatWontListenIsEndedAnyway() async throws {

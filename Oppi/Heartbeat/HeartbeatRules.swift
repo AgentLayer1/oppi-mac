@@ -23,7 +23,8 @@ struct HeartbeatSettings: Codable, Hashable, Sendable {
         }
     }
 
-    static let intervals = [15, 30, 55, 120]
+    static let defaultInterval = 55
+    static let intervals = [15, 30, defaultInterval, 120]
 
     var isOn: Bool
     var everyMinutes: Int
@@ -37,7 +38,7 @@ struct HeartbeatSettings: Codable, Hashable, Sendable {
         case saved = "engine"
     }
 
-    init(isOn: Bool = false, everyMinutes: Int = 55, engine: Engine = .claude) {
+    init(isOn: Bool = false, everyMinutes: Int = Self.defaultInterval, engine: Engine = .claude) {
         self.isOn = isOn
         self.everyMinutes = everyMinutes
         saved = ""
@@ -95,11 +96,11 @@ struct HeartbeatRecord: Equatable, Sendable {
     }
 
     func hasBeat(at now: Date) -> Bool {
-        lock.flatMap { Self.date($0.beatAt) }.map { now.timeIntervalSince($0) < Self.beatLasts } ?? false
+        lock.flatMap { Self.date($0.beatAt) }.map { now.timeIntervalSince($0) <= Self.beatLasts } ?? false
     }
 
     func hasTicked(at now: Date) -> Bool {
-        tickedAt.map { now.timeIntervalSince($0) < Self.tickLasts } ?? false
+        tickedAt.map { now.timeIntervalSince($0) <= Self.tickLasts } ?? false
     }
 }
 
@@ -137,7 +138,7 @@ struct HeartbeatRule {
     static let beatGap: TimeInterval = 90
 
     var isOn: Bool
-    var everyMinutes = 55
+    var everyMinutes = HeartbeatSettings.defaultInterval
     /// The session this app has open, if any.
     var session: String?
     /// The last one it opened, whose lock can outlive it by a few minutes.

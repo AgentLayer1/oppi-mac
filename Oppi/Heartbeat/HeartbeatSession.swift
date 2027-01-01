@@ -67,9 +67,10 @@ final class HeartbeatSession: NSObject, @preconcurrency LocalProcessTerminalView
         if engine == .codex { await end() } else { await say("/heartbeat \(minutes)m") }
     }
 
-    /// Turns the heartbeat off the way the operator would, so its work is recorded and its lock let go, then ends the
-    /// session. Whatever is left after 15 seconds is ended with it.
-    func end() async {
+    /// Restart and quit can overlap. Both must wait for the same terminal exchange.
+    func end() async { await shutdown.value }
+
+    private lazy var shutdown = Task { @MainActor [self] in
         guard isRunning else { return }
         if engine == .codex {
             // Ctrl-C, which is how its runner is turned off.

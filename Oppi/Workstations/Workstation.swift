@@ -46,8 +46,11 @@ struct SessionLaunch: Equatable, Sendable {
     private static func keep(_ prompt: String, in folder: URL) throws -> String {
         let files = FileManager.default
         try files.createDirectory(at: folder, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        for old in try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where (old.modified ?? .now) < .now - day {
-            try? files.removeItem(at: old)
+        let cutoff = Date.now - day
+        for old in try files.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil) where old.pathExtension == "prompt" {
+            if UUID(uuidString: old.deletingPathExtension().lastPathComponent) != nil, let modified = old.modified, modified < cutoff {
+                unlink(old.path)
+            }
         }
         let file = folder.appending(path: "\(UUID().uuidString).prompt")
         let descriptor = open(file.path, O_WRONLY | O_CREAT | O_EXCL, 0o600)
