@@ -20,6 +20,8 @@ struct SessionLaunch: Equatable, Sendable {
     private static let day: TimeInterval = 86400
     /// What the plugin may ask for, word for word, since it goes into the shell line as it is.
     private static let launchers = ["claude", "agent", "codex", "agent --codex"]
+    /// The ones that can open a closed conversation again on a new message.
+    private static let resumers = ["claude", "agent"]
 
     let home: AgentHome
     let title: String
@@ -27,14 +29,18 @@ struct SessionLaunch: Equatable, Sendable {
     /// a check here and the shell reading it.
     let command: String
 
-    init(home: AgentHome, prompt: String, launcher: String, title: String, folder: URL = promptFolder) throws {
+    init(home: AgentHome, prompt: String, launcher: String, title: String, resuming session: UUID? = nil, folder: URL = promptFolder) throws {
         guard Self.launchers.contains(launcher) else {
             throw Refusal("Oppi starts only Claude Code or Codex, not \(launcher).")
+        }
+        guard session == nil || Self.resumers.contains(launcher) else {
+            throw Refusal("Oppi can't open a closed session again with \(launcher).")
         }
         guard !prompt.isEmpty else { throw Refusal("There's nothing to tell the session.") }
         self.home = home
         self.title = AgentLabel(name: title).argument
-        command = try "\(launcher) -- \"$(cat \(Self.quoted(Self.keep(prompt, in: folder))))\""
+        let start = session.map { "\(launcher) --resume \($0.uuidString.lowercased())" } ?? launcher
+        command = try "\(start) -- \"$(cat \(Self.quoted(Self.keep(prompt, in: folder))))\""
     }
 
     /// One shell word, whatever is in it.

@@ -6,7 +6,7 @@ A menu bar app beside the agentlayer plugin. It shows each agent's sidebar in a 
 
 | Folder | What |
 | --- | --- |
-| `Oppi/main.swift` | One executable, two ways in: the app, or a command the plugin runs and waits for (`open-session`, `open-file`, `notify`) |
+| `Oppi/main.swift` | One executable, two ways in: the app, or a command the plugin runs and waits for (`open-session`, `resume-session`, `open-file`, `notify`) |
 | `Oppi/Notice.swift` | A notification the plugin asked for, and the agent a click on it opens |
 | `Oppi/Homes/` | The agents the operator added, the plugin's command line, path checks |
 | `Oppi/Workstations/` | Rex and cmux, which only open sessions; the clipboard, for no workstation; the default apps, which open documents; and the checked shapes both take (`SessionLaunch`, `HomeFile`) |

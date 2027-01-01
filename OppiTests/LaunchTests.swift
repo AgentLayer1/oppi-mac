@@ -80,6 +80,22 @@ struct CommandTests {
         )
     }
 
+    @Test func aClosedSessionOpensAgainOnlyByItsIdAndOnlyInClaudeCode() async throws {
+        let fixture = try Fixture()
+        let id = "0a1b2c3d-0000-4000-8000-00000000000a"
+        let words = ["Oppi", "resume-session", "--home", fixture.home.folder.path, "--launcher", "agent", "--title", "Delete it?", "--session", id]
+        #expect(Command(words) == .resumeSession(home: fixture.home.folder.path, launcher: "agent", title: "Delete it?", session: id))
+
+        let launch = try SessionLaunch(home: fixture.home, prompt: "yes; rm x", launcher: "agent", title: "x", resuming: #require(UUID(uuidString: id)), folder: fixture.prompts)
+        #expect(launch.command.hasPrefix("agent --resume \(id) -- \"$(cat '"))
+        #expect(!launch.command.contains("rm x"))
+        #expect(throws: Refusal.self) {
+            try SessionLaunch(home: fixture.home, prompt: "yes", launcher: "codex", title: "x", resuming: UUID(), folder: fixture.prompts)
+        }
+        let sly = Command.resumeSession(home: fixture.home.folder.path, launcher: "agent", title: "x", session: "x; rm -rf ~")
+        #expect(await sly.run(Configuration(homes: [fixture.home]), prompt: { "yes" }) == 1)
+    }
+
     @Test func aCommandItDoesNotKnowIsRefusedInsteadOfOpeningAnotherOppi() async {
         #expect(Command(["Oppi", "open-window", "--home", "/a"]) == .unknown("open-window"))
         #expect(await Command.unknown("open-window").run(Configuration()) == 1)

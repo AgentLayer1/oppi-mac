@@ -4,6 +4,8 @@ import Foundation
 enum Command: Equatable {
     /// The prompt arrives on standard input.
     case openSession(home: String, launcher: String, title: String)
+    /// Opens a closed session again. What to say next in it arrives on standard input.
+    case resumeSession(home: String, launcher: String, title: String, session: String)
     case openFile(home: String, path: String)
     /// The words arrive on standard input.
     case notify(home: String, title: String)
@@ -19,6 +21,8 @@ enum Command: Equatable {
         switch words.first {
         case "open-session":
             self = .openSession(home: value("--home"), launcher: value("--launcher"), title: value("--title"))
+        case "resume-session":
+            self = .resumeSession(home: value("--home"), launcher: value("--launcher"), title: value("--title"), session: value("--session"))
         case "open-file":
             self = .openFile(home: value("--home"), path: value("--path"))
         case "notify":
@@ -42,9 +46,10 @@ enum Command: Equatable {
         do {
             switch self {
             case let .openSession(home, launcher, title):
-                let launch = try SessionLaunch(home: added(home, in: configuration), prompt: prompt(), launcher: launcher, title: title)
-                let workstation = configuration.workstation.workstation
-                print(try await Self.withinTimeout { try await workstation.openSession(launch) })
+                try await open(SessionLaunch(home: added(home, in: configuration), prompt: prompt(), launcher: launcher, title: title), in: configuration)
+            case let .resumeSession(home, launcher, title, session):
+                guard let session = UUID(uuidString: session) else { throw Refusal("That isn't a session Oppi can open again.") }
+                try await open(SessionLaunch(home: added(home, in: configuration), prompt: prompt(), launcher: launcher, title: title, resuming: session), in: configuration)
             case let .openFile(home, path):
                 try await openDocument(HomeFile(home: added(home, in: configuration), path: path).url)
             case let .notify(home, title):
@@ -60,6 +65,11 @@ enum Command: Equatable {
             FileHandle.standardError.write(Data("\(error.localizedDescription)\n".utf8))
             return 1
         }
+    }
+
+    private func open(_ launch: SessionLaunch, in configuration: Configuration) async throws {
+        let workstation = configuration.workstation.workstation
+        print(try await Self.withinTimeout { try await workstation.openSession(launch) })
     }
 
     private static func withinTimeout(_ work: @escaping @Sendable () async throws -> String) async throws -> String {
