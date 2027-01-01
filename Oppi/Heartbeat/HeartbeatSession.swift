@@ -15,7 +15,7 @@ final class HeartbeatSession: NSObject, @preconcurrency LocalProcessTerminalView
     private var window: NSWindow?
 
     init(
-        home: AgentHome, id: String, engine: HeartbeatSettings.Engine = .claude, command: String, environment: [String: String],
+        home: AgentHome, id: String, engine: HeartbeatSettings.Engine, command: String, environment: [String: String],
         ended: @escaping () -> Void
     ) {
         self.home = home

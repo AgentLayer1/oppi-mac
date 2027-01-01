@@ -197,7 +197,7 @@ struct HeartbeatTests {
           esac
         done
         """
-        return HeartbeatSession(home: fixture.home, id: "mine", command: script, environment: ["PATH": "/usr/bin:/bin", "HOME": fixture.outside.path], ended: ended)
+        return HeartbeatSession(home: fixture.home, id: "mine", engine: .claude, command: script, environment: ["PATH": "/usr/bin:/bin", "HOME": fixture.outside.path], ended: ended)
     }
 
     @Test(.timeLimit(.minutes(1))) @MainActor func endingOneTurnsTheHeartbeatOffAndThenLeaves() async throws {
