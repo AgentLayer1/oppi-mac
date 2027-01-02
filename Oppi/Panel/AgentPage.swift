@@ -20,6 +20,8 @@ final class AgentPage: NSObject, Identifiable {
     /// How many items the page says wait for the operator.
     private(set) var waiting = 0
     var problem: String?
+    /// Until the page is drawn WebKit shows white, whatever the appearance, so the panel covers it.
+    private(set) var isBlank = true
 
     @ObservationIgnored let view: WKWebView
     @ObservationIgnored private var plugin: Plugin?
@@ -86,10 +88,10 @@ final class AgentPage: NSObject, Identifiable {
         isRefreshing = true
         defer { isRefreshing = false }
         do {
-            let version = plugin.version
-            if pageVersion == nil || pageVersion != version {
+            if !isLoaded(from: plugin) {
                 guard retryAt <= .now else { return }
                 retryAt = .now + .seconds(30)
+                let version = plugin.version
                 try await load(plugin)
                 pageVersion = version
             }
@@ -103,12 +105,17 @@ final class AgentPage: NSObject, Identifiable {
         }
     }
 
+    func isLoaded(from plugin: Plugin) -> Bool {
+        pageVersion != nil && pageVersion == plugin.version
+    }
+
     private func load(_ plugin: Plugin) async throws {
         let (source, page) = try await page(from: plugin)
         let block = try await Self.noNetwork()
         view.configuration.userContentController.removeAllContentRuleLists()
         view.configuration.userContentController.add(block)
         isReady = false
+        isBlank = true
         drawn = nil
         self.source = source
         view.loadHTMLString(page, baseURL: source.page)
@@ -223,10 +230,14 @@ extension AgentPage: WKNavigationDelegate, WKUIDelegate {
 
     func webView(_: WKWebView, didFinish _: WKNavigation?) {
         isReady = true
-        Task { try? await draw() }
+        Task {
+            try? await draw()
+            isBlank = false
+        }
     }
 
     func webViewWebContentProcessDidTerminate(_: WKWebView) {
+        isBlank = true
         reload()
     }
 

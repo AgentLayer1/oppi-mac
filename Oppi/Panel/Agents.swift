@@ -55,9 +55,10 @@ final class Agents {
         do {
             let plugin = try await plugin()
             let redrawAfter: Duration = isShown ? .seconds(60) : .seconds(300)
-            // The pages count for the icon, seen or not. The one of every agent repeats them, so it waits until it is open.
-            // While the plugin is too old for it there is no tab to open, so it is asked again whenever the panel is.
-            for page in pages + [desk].compactMap(\.self).filter({ isShown && ($0 === current || !$0.isSupported) }) {
+            // The pages count for the icon, seen or not. The one of every agent repeats them, so it loads once the panel is
+            // open, ready for its tab, and then waits until it is chosen. While the plugin is too old for it there is no
+            // tab to choose, so it is asked again whenever the panel is open.
+            for page in pages + [desk].compactMap(\.self).filter({ isShown && ($0 === current || !$0.isSupported || !$0.isLoaded(from: plugin)) }) {
                 Task { await page.refresh(from: plugin, redrawAfter: redrawAfter) }
             }
             return true

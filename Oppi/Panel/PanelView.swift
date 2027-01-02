@@ -133,6 +133,14 @@ private struct PageView: View {
 
     var body: some View {
         WebView(view: page.view)
+            .overlay {
+                Rectangle()
+                    .fill(.background)
+                    .opacity(page.isBlank ? 1 : 0)
+                    .animation(.easeOut(duration: 0.15), value: page.isBlank)
+                    .allowsHitTesting(false)
+                    .id(page.id)
+            }
             .overlay(alignment: .bottom) {
                 if let problem = page.problem {
                     HStack {
