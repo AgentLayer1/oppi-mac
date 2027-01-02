@@ -2,16 +2,16 @@ import AppKit
 import Observation
 import WebKit
 
-/// One agent's sidebar, or every agent's inbox in one.
+/// One agent's sidebar, or every agent's inbox and tasks in one.
 ///
 /// An agent can write any file in its home, so nothing in the home runs here. The page comes from the plugin's folder,
 /// and the agent's data goes in as values the page only draws.
 @MainActor
 @Observable
 final class AgentPage: NSObject, Identifiable {
-    /// The agent whose page it is; nil for the one that shows every agent's inbox.
+    /// The agent whose page it is; nil for the one that shows every agent's inbox and tasks.
     nonisolated let home: AgentHome?
-    /// The agents whose inboxes it shows together; empty for one agent's own page. Each one's data is only drawn here,
+    /// The agents it shows together; empty for one agent's own page. Each one's data is only drawn here,
     /// beside the others', and a click goes to the home it came from: nothing passes from one to another.
     nonisolated let everyone: [AgentHome]
     /// False when the plugin is from before its page could show several agents.
@@ -40,7 +40,7 @@ final class AgentPage: NSObject, Identifiable {
     /// Nil with fewer than two agents, when the one page already shows everything.
     convenience init?(deskFor homes: [AgentHome]) {
         guard homes.count > 1 else { return nil }
-        self.init(nil, everyone: homes, label: AgentLabel(name: "All", emoji: "📥"))
+        self.init(nil, everyone: homes, label: AgentLabel(name: "All"))
     }
 
     convenience init(home: AgentHome) {

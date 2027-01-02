@@ -85,10 +85,17 @@ private struct AgentTab: View {
     var body: some View {
         Button(action: select) {
             HStack(spacing: 4) {
-                Text(title)
-                    .fontWeight(isSelected ? .semibold : .regular)
-                    .lineLimit(1)
-                    .fixedSize()
+                if isEveryone {
+                    // The page's own mark for it, as `agents` in the plugin's icons.js draws it.
+                    Image(systemName: "circle.hexagongrid.fill")
+                        .foregroundStyle(Self.violet)
+                }
+                if isNamed || !isEveryone {
+                    Text(title)
+                        .fontWeight(isSelected ? .semibold : .regular)
+                        .lineLimit(1)
+                        .fixedSize()
+                }
                 if waiting > 0 {
                     Text(waiting, format: .number)
                         .font(.caption2.monospacedDigit())
@@ -100,10 +107,20 @@ private struct AgentTab: View {
             .background(isSelected ? AnyShapeStyle(.quaternary) : AnyShapeStyle(.clear), in: .capsule)
             .contentShape(.capsule)
         }
-        .help(page.label.name)
-        .accessibilityLabel(page.label.name)
+        .help(name)
+        .accessibilityLabel(name)
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
+
+    /// The page's accent, light and dark.
+    private static let violet = Color(nsColor: NSColor(name: nil) { appearance in
+        appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+            ? NSColor(red: 0.69, green: 0.64, blue: 0.94, alpha: 1)
+            : NSColor(red: 0.40, green: 0.33, blue: 0.71, alpha: 1)
+    })
+
+    private var isEveryone: Bool { page.home == nil }
+    private var name: String { isEveryone ? "All agents" : page.label.name }
 
     private var title: String {
         isNamed ? page.label.title : page.label.emoji ?? page.label.name
