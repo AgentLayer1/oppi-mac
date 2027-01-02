@@ -99,10 +99,10 @@ struct PageTests {
         let (_, plugin, first) = try page(Self.desk)
         let second = try Fixture()
         try second.write(".state/cache/sidebar/data.json", #"{"name":"Nova","count":4}"#)
-        // The first one's folder is gone, and the stand-in plugin says so of a home that isn't there.
-        let script = try String(contentsOfFile: plugin.bun, encoding: .utf8).replacing("#!/bin/sh\n", with: "#!/bin/sh\n[ -d \"$AGENT_HOME\" ] || exit 1\n")
+        // The first one still answers, and can't bring the page.
+        let script = try String(contentsOfFile: plugin.bun, encoding: .utf8).replacing(#"*"sidebar page") /bin"#, with: #"*"sidebar page") [ -f "$AGENT_HOME/.state/cache/sidebar/data.json" ] && /bin"#)
         try script.write(toFile: plugin.bun, atomically: false, encoding: .utf8)
-        try FileManager.default.removeItem(at: first.home.folder)
+        try FileManager.default.removeItem(at: first.home.feed)
         let desk = try #require(AgentPage(deskFor: [first.home, second.home]))
         try await settle(desk, plugin) { desk.waiting == 4 }
         let refused = try await desk.view.callAsyncJavaScript(
@@ -116,6 +116,9 @@ struct PageTests {
         let desk = try #require(AgentPage(deskFor: [fixture.home, Fixture().home]))
         try await settle(desk, plugin) { !desk.isSupported }
         #expect(desk.waiting == 0)
+        try Data(Self.desk.utf8).write(to: plugin.folder.appending(path: "page.html"))
+        desk.reload()
+        try await settle(desk, plugin) { desk.isSupported }
     }
 
     @Test func thePageCantLeaveOrReachTheNetwork() async throws {

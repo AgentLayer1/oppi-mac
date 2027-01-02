@@ -104,8 +104,7 @@ final class AgentPage: NSObject, Identifiable {
     }
 
     private func load(_ plugin: Plugin) async throws {
-        let source = try await answering(plugin)
-        let page = try await plugin.page(for: source)
+        let (source, page) = try await page(from: plugin)
         let block = try await Self.noNetwork()
         view.configuration.userContentController.removeAllContentRuleLists()
         view.configuration.userContentController.add(block)
@@ -116,12 +115,12 @@ final class AgentPage: NSObject, Identifiable {
     }
 
     /// The page is the plugin's, the same through any home, so for every agent's the first that answers will do.
-    private func answering(_ plugin: Plugin) async throws -> AgentHome {
+    private func page(from plugin: Plugin) async throws -> (AgentHome, String) {
         var refusal: any Error = Refusal("There's no agent to show.")
         for home in home.map({ [$0] }) ?? everyone {
             do {
-                _ = try await plugin.check(home)
-                return home
+                try await plugin.check(home)
+                return try await (home, plugin.page(for: home))
             } catch {
                 refusal = error
             }
@@ -168,6 +167,7 @@ final class AgentPage: NSObject, Identifiable {
         isSupported = answer is Int
         waiting = answer as? Int ?? 0
         drawn = (stamp, .now)
+        if found.isEmpty { throw Refusal("No agent's data is there.") }
     }
 
     private static func json(_ data: Data) -> Any? { try? JSONSerialization.jsonObject(with: data) }
